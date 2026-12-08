@@ -534,6 +534,17 @@
     .wait-timer-big { font-size: 32px; font-weight: 800; color: #4f46e5; font-variant-numeric: tabular-nums; margin: 10px 0 4px; letter-spacing: .03em; }
     .wait-icon { width: 52px; height: 52px; border-radius: 50%; background: #eef2ff; color: #4f46e5; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px; }
 
+    .deck-control-bar { padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .deck-select { flex: 1; min-width: 190px; background: var(--surface-soft); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 6px 10px; font-size: 12px; font-weight: 600; outline: none; }
+    .order-pill { padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); background: var(--primary-soft); color: var(--primary-text); white-space: nowrap; transition: .15s; }
+    .order-pill.freq { background: var(--surface-soft); color: var(--text-muted); }
+    .cloze-cue { margin-top: 8px; font-size: 12px; color: var(--sky-tx); background: var(--sky-bg); border: 1px solid var(--sky-bd); display: inline-block; padding: 3px 9px; border-radius: 8px; font-weight: 600; }
+    .level-progress-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .level-row { display: flex; flex-direction: column; gap: 4px; }
+    .level-row-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+    .level-bar-bg { height: 7px; border-radius: 999px; background: var(--surface-soft); overflow: hidden; display: flex; }
+    .load-more-wrap { display: flex; justify-content: center; padding-top: 6px; }
+
   
     /* === Obsidian Dark Theme (Default) === */
     html[data-theme="dark"] {
@@ -630,6 +641,10 @@
     html[data-theme="dark"] .deck-item summary div[style*="color:#475569"] { color: #cbd5e1 !important; }
     html[data-theme="dark"] #done-summary-text,
     html[data-theme="dark"] #wait-summary-text { color: #cbd5e1 !important; }
+    html[data-theme="dark"] .deck-select { background: #0d111a; border-color: #283248; color: #f1f5f9; }
+    html[data-theme="dark"] .order-pill { border-color: rgba(129, 140, 248, 0.45); background: rgba(99, 102, 241, 0.22); color: #c7d2fe; }
+    html[data-theme="dark"] .order-pill.freq { background: #181f30; border-color: #2f3b54; color: #cbd5e1; }
+    html[data-theme="dark"] .level-bar-bg { background: #1e2638; }
 
   </style>
   <meta name="theme-color" content="#090b10" />
@@ -648,7 +663,7 @@
         </div>
         <div style="min-width:0">
           <div class="brand-title">TOEIC FSRS-5 単語ラボ</div>
-          <div class="brand-sub">TSL 1.2 ベース・スピード自動FSRS</div>
+          <div class="brand-sub">NGSL 1.2 + TSL 1.2・完全ローカル</div>
         </div>
       </div>
 
@@ -677,10 +692,26 @@
         </div>
       </div>
 
+      <div class="card deck-control-bar">
+        <select id="study-deck-select" class="deck-select" aria-label="学習レベル切替">
+          <option value="ngsl-1">NGSL Lv1（最頻出基礎 1〜560）</option>
+          <option value="ngsl-2">NGSL Lv2（基礎コア 561〜1120）</option>
+          <option value="ngsl-3">NGSL Lv3（日常・標準 1121〜1680）</option>
+          <option value="ngsl-4">NGSL Lv4（応用基礎 1681〜2240）</option>
+          <option value="ngsl-5">NGSL Lv5（基礎仕上げ 2241〜2809）</option>
+          <option value="ngsl-all">NGSL 全レベル（2,809語）</option>
+          <option value="tsl-1">TSL Lv1（TOEIC頻出 1〜625）</option>
+          <option value="tsl-2">TSL Lv2（TOEIC発展 626〜1265）</option>
+          <option value="tsl-all">TSL 全レベル（1,265語）</option>
+          <option value="all">全デッキ統合（4,074語）</option>
+        </select>
+        <button id="btn-order-toggle" type="button" class="order-pill" title="新規・復習の出題順を切替">出題: ランダム</button>
+      </div>
+
       <div id="study-card-area" class="card">
         <div class="card-header">
           <div class="badges">
-            <span id="card-tag" class="badge badge-tag">購買・発送</span>
+            <span id="card-tag" class="badge badge-tag hidden">NGSL Lv1</span>
             <span id="card-state-badge" class="badge badge-new">新規</span>
             <span id="card-leech-badge" class="badge badge-leech hidden">苦手 (Leech)</span>
           </div>
@@ -702,6 +733,7 @@
               <span id="front-ctx-count" style="font-size:11px;color:#64748b">例文 1/2</span>
             </div>
             <p id="front-sentence" class="front-sentence"></p>
+            <p id="front-cloze-cue" class="cloze-cue hidden"></p>
             <p id="front-hint-pos" class="front-hint"></p>
           </div>
 
@@ -733,6 +765,7 @@
                   <span id="back-word" class="back-word"></span>
                   <span id="back-pos" class="back-pos"></span>
                   <span id="back-phonetic" class="back-phonetic"></span>
+                  <span id="back-tag-badge" class="badge badge-tag"></span>
                 </div>
                 <p id="back-meaning" class="back-meaning"></p>
               </div>
@@ -871,6 +904,18 @@
           <button id="btn-open-add-modal" type="button" class="btn-action btn-indigo">+ 単語を追加</button>
         </div>
         <div class="pill-row">
+          <select id="deck-level-filter" class="select-sm" aria-label="レベルフィルタ">
+            <option value="active">現在の学習デッキ</option>
+            <option value="ngsl-1">NGSL Lv1（1〜560）</option>
+            <option value="ngsl-2">NGSL Lv2（561〜1120）</option>
+            <option value="ngsl-3">NGSL Lv3（1121〜1680）</option>
+            <option value="ngsl-4">NGSL Lv4（1681〜2240）</option>
+            <option value="ngsl-5">NGSL Lv5（2241〜2809）</option>
+            <option value="tsl-1">TSL Lv1（1〜625）</option>
+            <option value="tsl-2">TSL Lv2（626〜1265）</option>
+            <option value="all">全4,074語</option>
+            <option value="custom">マイ追加のみ</option>
+          </select>
           <select id="deck-tag-filter" class="select-sm" aria-label="分野フィルタ">
             <option value="all">すべての分野</option>
           </select>
@@ -887,6 +932,9 @@
         <span>タップで例文・解説を表示</span>
       </div>
       <div id="deck-list" class="stack"></div>
+      <div class="load-more-wrap">
+        <button id="btn-deck-load-more" type="button" class="btn-action btn-outline hidden">さらに60件を表示</button>
+      </div>
     </section>
 
     <!-- VIEW 3: STATS -->
@@ -925,6 +973,12 @@
           <span>学習中: <strong id="legend-learning">0</strong></span>
           <span>未学習: <strong id="legend-new">0</strong></span>
         </div>
+      </div>
+
+      <div class="card chart-card">
+        <strong style="font-size:14px">レベル別進捗（NGSL Lv1〜5 / TSL Lv1〜2）</strong>
+        <p style="font-size:12px;color:#64748b;margin-top:2px">基礎2,809語からTOEIC頻出1,265語までの習得状況</p>
+        <div id="level-progress-list" class="level-progress-list"></div>
       </div>
 
       <div class="card chart-card">
@@ -1005,6 +1059,26 @@
         </div>
         <div class="toggle-row" style="border-top:1px solid #f1f5f9">
           <div>
+            <div style="font-size:13px;font-weight:700">ランダム出題（OFFで頻度順）</div>
+            <div style="font-size:12px;color:#64748b">新規・復習カードをシャッフルして出題します</div>
+          </div>
+          <label class="toggle-switch">
+            <input id="setting-random-order" type="checkbox" checked />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row" style="border-top:1px solid #f1f5f9">
+          <div>
+            <div style="font-size:13px;font-weight:700">解答前にジャンル/レベルタグを表示</div>
+            <div style="font-size:12px;color:#64748b">OFFにすると問題面のヒントを隠し、解答後の裏面のみ表示します</div>
+          </div>
+          <label class="toggle-switch">
+            <input id="setting-show-front-tag" type="checkbox" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row" style="border-top:1px solid #f1f5f9">
+          <div>
             <div style="font-size:13px;font-weight:700">ダークテーマ（黒基調）</div>
             <div style="font-size:12px;color:#64748b">夜や電車内でも目に優しい黒基調デザイン</div>
           </div>
@@ -1072,7 +1146,7 @@
       </div>
 
       <div class="card" style="padding:14px;background:#f1f5f9;font-size:12px;color:#475569">
-        <strong>オープンデータ参照ベース:</strong> TOEIC Service List (TSL 1.2: 1,250語, CC BY-SA 4.0) および NGSL 1.2 (2,809語, 合計TOEIC語彙カバー率98.5%) に基づく完全オフラインPWA（厳選80語・複数文脈シフト・混同ペア比較・IndexedDB保存対応）。
+        <strong>オープンデータ参照ベース:</strong> NGSL 1.2 (基礎2,809語, CC BY-SA 4.0) ・ TOEIC Service List (TSL 1.2: 1,250語+厳選15語, CC BY-SA 4.0) ・ EJDict (CC0) に基づく合計4,074語・完全オフラインPWA。
       </div>
     </section>
   </main>
@@ -1170,2333 +1244,80 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>
-    const STARTER_CARDS = [
-      {
-            "id": "tsl-001",
-            "word": "invoice",
-            "pos": "名詞",
-            "phonetic": "/ˈɪnvɔɪs/",
-            "tag": "購買・発送",
-            "meaning": "請求書・送り状",
-            "cloze": "Please review the attached _____ and process payment within 30 days.",
-            "clozeJa": "添付の請求書をご確認のうえ、30日以内にお支払い手続きをお願いします。",
-            "contexts": [
-                  {
-                        "ctx": "ビジネス",
-                        "cloze": "Please review the attached _____ and process payment within 30 days.",
-                        "ja": "添付の請求書をご確認のうえ、30日以内にお支払い手続きをお願いします。"
-                  },
-                  {
-                        "ctx": "経理メール",
-                        "cloze": "Our accounting team has not received the _____ for last month's software license.",
-                        "ja": "経理チームは先月分のソフトウェアライセンスの請求書をまだ受け取っていません。"
-                  },
-                  {
-                        "ctx": "日常・通販",
-                        "cloze": "Check the _____ inside the parcel to verify that all items were billed correctly.",
-                        "ja": "小包の中の送り状を確認し、すべての商品が正しく請求されているか確かめてください。"
-                  }
-            ],
-            "etymology": "フランス語 envoyer（送る）由来。商品を「送り」つつ代金を請求する書面。",
-            "confusable": "receipt（領収書＝支払い後）vs invoice（請求書＝支払い前）。pay an invoice が定番。",
-            "confusablePair": {
-                  "pairWord": "receipt",
-                  "pairMeaning": "領収書（支払い後）",
-                  "diff": "invoice＝支払い前に届く請求書 / receipt＝支払い後に受け取る領収書"
-            }
-      },
-      {
-            "id": "tsl-002",
-            "word": "warranty",
-            "pos": "名詞",
-            "phonetic": "/ˈwɔːrənti/",
-            "tag": "購買・発送",
-            "meaning": "（製品の）品質保証・保証書",
-            "cloze": "All kitchen appliances come with a two-year limited _____ covering parts and labor.",
-            "clozeJa": "すべての調理家電には部品と修理工賃をカバーする2年間の限定保証が付いています。",
-            "contexts": [
-                  {
-                        "ctx": "ビジネス",
-                        "cloze": "All kitchen appliances come with a two-year limited _____ covering parts and labor.",
-                        "ja": "すべての調理家電には部品と修理工賃をカバーする2年間の限定保証が付いています。"
-                  },
-                  {
-                        "ctx": "サポート",
-                        "cloze": "Because the laptop is still under _____, the screen replacement is completely free.",
-                        "ja": "そのノートPCはまだ保証期間内なので、画面交換は完全無料です。"
-                  }
-            ],
-            "etymology": "warrant（保証する）＋-y。guard（守る）と同語源で「買い手を守る約束」。",
-            "confusable": "under warranty（保証期間中で）、extended warranty（延長保証）がPart 7頻出。",
-            "confusablePair": {
-                  "pairWord": "warrant",
-                  "pairMeaning": "令状・正当な理由",
-                  "diff": "warranty＝製品の品質保証書 / warrant＝警察の令状や正当化する根拠"
-            }
-      },
-      {
-            "id": "tsl-003",
-            "word": "refund",
-            "pos": "名詞/動詞",
-            "phonetic": "/ˈriːfʌnd/",
-            "tag": "購買・発送",
-            "meaning": "返金・払い戻し（する）",
-            "cloze": "Customers may request a full _____ if the merchandise arrives damaged.",
-            "clozeJa": "商品が破損して届いた場合、お客様は全額返金を請求できます。",
-            "contexts": [
-                  {
-                        "ctx": "通販・返品",
-                        "cloze": "Customers may request a full _____ if the merchandise arrives damaged.",
-                        "ja": "商品が破損して届いた場合、お客様は全額返金を請求できます。"
-                  },
-                  {
-                        "ctx": "旅行・予約",
-                        "cloze": "The airline promised to _____ all passengers whose flights were canceled.",
-                        "ja": "航空会社は欠航になった全乗客へ払い戻しを行うと約束しました。"
-                  }
-            ],
-            "etymology": "re-（戻す）＋fund（資金）。お金を元に戻すイメージ。",
-            "confusable": "issue a full refund（全額返金する）、non-refundable（返金不可の）とセットで覚える。",
-            "confusablePair": {
-                  "pairWord": "reimburse",
-                  "pairMeaning": "（立て替え経費を）精算する",
-                  "diff": "refund＝購入代金の返金 / reimburse＝社員が立て替えた出張費などの精算"
-            }
-      },
-      {
-            "id": "tsl-004",
-            "word": "vendor",
-            "pos": "名詞",
-            "phonetic": "/ˈvendər/",
-            "tag": "購買・発送",
-            "meaning": "業者・仕入先・屋台の販売員",
-            "cloze": "We selected a new catering _____ to supply lunch for the annual conference.",
-            "clozeJa": "年次会議の昼食を提供してもらう新しいケータリング業者を選定しました。",
-            "contexts": [
-                  {
-                        "ctx": "法人取引",
-                        "cloze": "We selected a new catering _____ to supply lunch for the annual conference.",
-                        "ja": "年次会議の昼食を提供してもらう新しいケータリング業者を選定しました。"
-                  },
-                  {
-                        "ctx": "イベント",
-                        "cloze": "Local food _____ set up colorful booths along the riverfront every Saturday.",
-                        "ja": "地元の飲食業者が毎週土曜日に川沿いにカラフルな屋台を並べます。"
-                  }
-            ],
-            "etymology": "vend（売る）＋-or（人）。vending machine（自動販売機）の vend と同じ。",
-            "confusable": "supplier（供給業者）と言い換え問題（Part 3/4/7）でよくペアになる。",
-            "confusablePair": {
-                  "pairWord": "client",
-                  "pairMeaning": "顧客・依頼人",
-                  "diff": "vendor＝商品やサービスを売る業者側 / client＝サービスを買う顧客側"
-            }
-      },
-      {
-            "id": "tsl-005",
-            "word": "discrepancy",
-            "pos": "名詞",
-            "phonetic": "/dɪˈskrepənsi/",
-            "tag": "購買・発送",
-            "meaning": "食い違い・不一致・相違",
-            "cloze": "The accounting team noticed a _____ between the order form and the final bill.",
-            "clozeJa": "経理チームは注文書と最終請求額の間に食い違いがあることに気づきました。",
-            "contexts": [
-                  {
-                        "ctx": "経理",
-                        "cloze": "The accounting team noticed a _____ between the order form and the final bill.",
-                        "ja": "経理チームは注文書と最終請求額の間に食い違いがあることに気づきました。"
-                  },
-                  {
-                        "ctx": "研究・データ",
-                        "cloze": "The engineer investigated a slight _____ between the simulated and measured voltage.",
-                        "ja": "技術者はシミュレーション値と実測電圧のわずかな食い違いを調査しました。"
-                  }
-            ],
-            "etymology": "dis-（離れて）＋crep（音が鳴る）。二つの音がズレて不協和音になるイメージ。",
-            "confusable": "discrepancy between A and B（AとBの食い違い）。billing discrepancy は定番表現。",
-            "confusablePair": {
-                  "pairWord": "deficiency",
-                  "pairMeaning": "不足・欠陥",
-                  "diff": "discrepancy＝2つの数値や記録の食い違い / deficiency＝必要な量の不足・欠陥"
-            }
-      },
-      {
-            "id": "tsl-006",
-            "word": "voucher",
-            "pos": "名詞",
-            "phonetic": "/ˈvaʊtʃər/",
-            "tag": "購買・発送",
-            "meaning": "引換券・金券・バウチャー",
-            "cloze": "As an apology for the shipping delay, we have enclosed a $25 gift _____.",
-            "clozeJa": "発送遅延のお詫びとして、25ドルのギフト券を同封いたしました。",
-            "contexts": [
-                  {
-                        "ctx": "お詫びメール",
-                        "cloze": "As an apology for the shipping delay, we have enclosed a $25 gift _____.",
-                        "ja": "発送遅延のお詫びとして、25ドルのギフト券を同封いたしました。"
-                  },
-                  {
-                        "ctx": "出張・航空",
-                        "cloze": "Delayed passengers received a meal _____ valid at any airport restaurant.",
-                        "ja": "遅延に遭った乗客は空港内の全レストランで使える食事券を受け取りました。"
-                  }
-            ],
-            "etymology": "vouch（保証する）＋-er。一定の金額やサービスを保証する紙片。",
-            "confusable": "redeem a voucher（引換券を使う）、travel voucher（旅行券）とセットで出題。",
-            "confusablePair": {
-                  "pairWord": "brochure",
-                  "pairMeaning": "パンフレット・小冊子",
-                  "diff": "voucher＝割引や引換に使える金券 / brochure＝商品や観光の案内パンフレット"
-            }
-      },
-      {
-            "id": "tsl-007",
-            "word": "shortage",
-            "pos": "名詞",
-            "phonetic": "/ˈʃɔːrtɪdʒ/",
-            "tag": "購買・発送",
-            "meaning": "不足・欠乏",
-            "cloze": "A global _____ of semiconductors has delayed production of the new laptop.",
-            "clozeJa": "世界的な半導体不足により、新型ノートPCの生産が遅れています。",
-            "contexts": [
-                  {
-                        "ctx": "製造・技術",
-                        "cloze": "A global _____ of semiconductors has delayed production of the new laptop.",
-                        "ja": "世界的な半導体不足により、新型ノートPCの生産が遅れています。"
-                  },
-                  {
-                        "ctx": "店舗運営",
-                        "cloze": "Due to a temporary staff _____, the café will close one hour early this week.",
-                        "ja": "一時的な人手不足のため、カフェは今週1時間早く閉店します。"
-                  }
-            ],
-            "etymology": "short（足りない）＋-age（状態）。",
-            "confusable": "staff shortage（人手不足）、water shortage。対義語は surplus（余剰）。",
-            "confusablePair": {
-                  "pairWord": "surplus",
-                  "pairMeaning": "余剰・黒字",
-                  "diff": "shortage＝足りていない不足状態 / surplus＝必要以上に余っている余剰状態"
-            }
-      },
-      {
-            "id": "tsl-008",
-            "word": "unload",
-            "pos": "動詞",
-            "phonetic": "/ˌʌnˈloʊd/",
-            "tag": "購買・発送",
-            "meaning": "（荷物を）降ろす",
-            "cloze": "Delivery drivers should use the rear entrance to _____ heavy crates.",
-            "clozeJa": "配送ドライバーは重い木箱を降ろす際、裏口を利用してください。",
-            "contexts": [
-                  {
-                        "ctx": "物流",
-                        "cloze": "Delivery drivers should use the rear entrance to _____ heavy crates.",
-                        "ja": "配送ドライバーは重い木箱を降ろす際、裏口を利用してください。"
-                  },
-                  {
-                        "ctx": "Part 1 写真",
-                        "cloze": "Two workers are helping _____ cardboard boxes from the back of a van.",
-                        "ja": "2人の作業員がバンの後部から段ボール箱を降ろすのを手伝っています。"
-                  }
-            ],
-            "etymology": "un-（逆動作）＋load（積む）。",
-            "confusable": "Part 1 写真描写で「トラックから箱を降ろしている（unloading boxes）」が頻出。",
-            "confusablePair": {
-                  "pairWord": "upload",
-                  "pairMeaning": "データをアップロードする",
-                  "diff": "unload＝物理的な荷物を降ろす / upload＝ネット上にデータを送信する"
-            }
-      },
-      {
-            "id": "tsl-009",
-            "word": "dock",
-            "pos": "名詞",
-            "phonetic": "/dɑːk/",
-            "tag": "購買・発送",
-            "meaning": "荷揚げ場・埠頭・波止場",
-            "cloze": "All large shipments must be delivered to the loading _____ behind Building B.",
-            "clozeJa": "大型貨物はすべてB棟裏の荷積み・荷降ろし場に納品してください。",
-            "contexts": [
-                  {
-                        "ctx": "倉庫・搬入",
-                        "cloze": "All large shipments must be delivered to the loading _____ behind Building B.",
-                        "ja": "大型貨物はすべてB棟裏の荷積み・荷降ろし場に納品してください。"
-                  },
-                  {
-                        "ctx": "日常・港",
-                        "cloze": "Small ferries depart from the wooden _____ every thirty minutes.",
-                        "ja": "小型フェリーは木製の桟橋から30分ごとに出発します。"
-                  }
-            ],
-            "etymology": "船やトラックを横付けする場所。",
-            "confusable": "loading dock（荷役場・搬入口）は倉庫・配送メール（Part 7）の超定番語。",
-            "confusablePair": {
-                  "pairWord": "deck",
-                  "pairMeaning": "甲板・テラス",
-                  "diff": "dock＝荷揚げ場・埠頭 / deck＝船の甲板やウッドデッキ"
-            }
-      },
-      {
-            "id": "tsl-010",
-            "word": "merchandise",
-            "pos": "名詞",
-            "phonetic": "/ˈmɜːrtʃəndaɪs/",
-            "tag": "購買・発送",
-            "meaning": "商品・品物（不可算名詞）",
-            "cloze": "Discounted _____ purchased during the clearance sale cannot be exchanged.",
-            "clozeJa": "在庫一掃セールで購入された割引商品は交換できません。",
-            "contexts": [
-                  {
-                        "ctx": "小売・規約",
-                        "cloze": "Discounted _____ purchased during the clearance sale cannot be exchanged.",
-                        "ja": "在庫一掃セールで購入された割引商品は交換できません。"
-                  },
-                  {
-                        "ctx": "在庫管理",
-                        "cloze": "Store staff arranged the seasonal _____ near the front window to attract shoppers.",
-                        "ja": "店舗スタッフは買い物客の目を引くため、季節商品を正面ウィンドウ近くに並べました。"
-                  }
-            ],
-            "etymology": "merchant（商人）が扱うもの。market（市場）と同語源。",
-            "confusable": "不可算名詞なので a merchandise や merchandises はNG！Part 5の文法狙い目。",
-            "confusablePair": {
-                  "pairWord": "merchant",
-                  "pairMeaning": "商人・販売業者",
-                  "diff": "merchandise＝売られている商品（不可算） / merchant＝商品を売る商人・業者"
-            }
-      },
-      {
-            "id": "tsl-011",
-            "word": "reservation",
-            "pos": "名詞",
-            "phonetic": "/ˌrezərˈveɪʃən/",
-            "tag": "出張・予約",
-            "meaning": "予約・（心の中の）懸念",
-            "cloze": "Guests must confirm their hotel _____ at least 48 hours before arrival.",
-            "clozeJa": "宿泊客は到着の少なくとも48時間前までにホテルの予約を確認する必要があります。",
-            "contexts": [
-                  {
-                        "ctx": "ホテル",
-                        "cloze": "Guests must confirm their hotel _____ at least 48 hours before arrival.",
-                        "ja": "宿泊客は到着の少なくとも48時間前までにホテルの予約を確認する必要があります。"
-                  },
-                  {
-                        "ctx": "会議・懸念",
-                        "cloze": "Several board members expressed _____ about the aggressive timeline.",
-                        "ja": "数名の役員はその強気なスケジュールに対して懸念を表明しました。"
-                  }
-            ],
-            "etymology": "re-（後ろに）＋serve（保つ）。自分のために席や部屋を「取り置いておく」こと。",
-            "confusable": "make a reservation（予約する）。病院・美容院などの個人アポは appointment。",
-            "confusablePair": {
-                  "pairWord": "appointment",
-                  "pairMeaning": "面談・病院などの予約",
-                  "diff": "reservation＝ホテル・席・航空券の確保 / appointment＝特定の人と会う約束"
-            }
-      },
-      {
-            "id": "tsl-012",
-            "word": "itinerary",
-            "pos": "名詞",
-            "phonetic": "/aɪˈtɪnəreri/",
-            "tag": "出張・予約",
-            "meaning": "旅程・旅行日程表",
-            "cloze": "Your updated flight _____ has been sent to your corporate email address.",
-            "clozeJa": "更新されたフライト日程表を会社のメールアドレスにお送りしました。",
-            "contexts": [
-                  {
-                        "ctx": "出張",
-                        "cloze": "Your updated flight _____ has been sent to your corporate email address.",
-                        "ja": "更新されたフライト日程表を会社のメールアドレスにお送りしました。"
-                  },
-                  {
-                        "ctx": "観光ツアー",
-                        "cloze": "The tour guide handed out a printed _____ listing each museum stop.",
-                        "ja": "ツアーガイドは各美術館の立ち寄り先を記した印刷済みの旅程表を配りました。"
-                  }
-            ],
-            "etymology": "ラテン語 iter（旅・道）由来。exit（外への道）の it と同じパーツ。",
-            "confusable": "agenda（会議の議題）vs itinerary（出張・旅行の行程表）の使い分けに注意。",
-            "confusablePair": {
-                  "pairWord": "agenda",
-                  "pairMeaning": "会議の議題・進行表",
-                  "diff": "itinerary＝移動や宿泊を含む旅行日程 / agenda＝会議で話し合う議題リスト"
-            }
-      },
-      {
-            "id": "tsl-013",
-            "word": "cancellation",
-            "pos": "名詞",
-            "phonetic": "/ˌkænsəˈleɪʃən/",
-            "tag": "出張・予約",
-            "meaning": "取り消し・キャンセル",
-            "cloze": "A 20 percent _____ fee applies if you withdraw less than one week in advance.",
-            "clozeJa": "1週間を切ってから取り消す場合、20%のキャンセル料がかかります。",
-            "contexts": [
-                  {
-                        "ctx": "予約規約",
-                        "cloze": "A 20 percent _____ fee applies if you withdraw less than one week in advance.",
-                        "ja": "1週間を切ってから取り消す場合、20%のキャンセル料がかかります。"
-                  },
-                  {
-                        "ctx": "交通アナウンス",
-                        "cloze": "Severe snowstorms led to the sudden _____ of several morning trains.",
-                        "ja": "激しい吹雪により、朝の列車が数本急きょ運休（取り消し）になりました。"
-                  }
-            ],
-            "etymology": "cancel（格子線を引いて消す）の名詞形。",
-            "confusable": "cancellation policy（キャンセル規定）、due to a flight cancellation（欠航のため）。",
-            "confusablePair": {
-                  "pairWord": "postponement",
-                  "pairMeaning": "延期（後日に変更）",
-                  "diff": "cancellation＝完全に中止・取り消し / postponement＝日程を後ろにずらす延期"
-            }
-      },
-      {
-            "id": "tsl-014",
-            "word": "departure",
-            "pos": "名詞",
-            "phonetic": "/dɪˈpɑːrtʃər/",
-            "tag": "出張・予約",
-            "meaning": "出発・（基準からの）逸脱",
-            "cloze": "Passengers should arrive at the boarding gate 45 minutes prior to _____.",
-            "clozeJa": "乗客は出発の45分前までに搭乗ゲートへお越しください。",
-            "contexts": [
-                  {
-                        "ctx": "空港",
-                        "cloze": "Passengers should arrive at the boarding gate 45 minutes prior to _____.",
-                        "ja": "乗客は出発の45分前までに搭乗ゲートへお越しください。"
-                  },
-                  {
-                        "ctx": "人事・退職",
-                        "cloze": "Following the director's _____, Ms. Lin will serve as interim head of design.",
-                        "ja": "ディレクターの退職（離任）に伴い、リンさんがデザイン部門の暫定責任者を務めます。"
-                  }
-            ],
-            "etymology": "depart（分かれて去る）＋-ure。part（分ける）が核。",
-            "confusable": "prior to departure（出発前に）。対義語は arrival（到着）。",
-            "confusablePair": {
-                  "pairWord": "department",
-                  "pairMeaning": "部門・部署",
-                  "diff": "departure＝出発・離任 / department＝会社の部署や大学の学科"
-            }
-      },
-      {
-            "id": "tsl-015",
-            "word": "sightseeing",
-            "pos": "名詞",
-            "phonetic": "/ˈsaɪtsiːɪŋ/",
-            "tag": "出張・予約",
-            "meaning": "観光・見物",
-            "cloze": "The tour package includes airport transfers and a guided _____ excursion.",
-            "clozeJa": "ツアーパッケージには空港送迎とガイド付き観光ツアーが含まれています。",
-            "contexts": [
-                  {
-                        "ctx": "ツアー案内",
-                        "cloze": "The tour package includes airport transfers and a guided _____ excursion.",
-                        "ja": "ツアーパッケージには空港送迎とガイド付き観光ツアーが含まれています。"
-                  },
-                  {
-                        "ctx": "出張の合間",
-                        "cloze": "After the client meetings wrapped up, we had one afternoon left for _____.",
-                        "ja": "顧客との打ち合わせが終わった後、観光に使える午後の時間が1日分残りました。"
-                  }
-            ],
-            "etymology": "sight（名所・景色）＋seeing（見ること）。",
-            "confusable": "go sightseeing（観光に行く）。Part 4の観光バス案内アナウンスで超頻出。",
-            "confusablePair": {
-                  "pairWord": "site",
-                  "pairMeaning": "敷地・現場・Webサイト",
-                  "diff": "sight＝視界・観光名所 / site＝建設現場やWebサイトなどの場所"
-            }
-      },
-      {
-            "id": "tsl-016",
-            "word": "accommodation",
-            "pos": "名詞",
-            "phonetic": "/əˌkɑːməˈdeɪʃən/",
-            "tag": "出張・予約",
-            "meaning": "宿泊施設・便宜を図ること",
-            "cloze": "The conference organizers will arrange hotel _____ for all keynote speakers.",
-            "clozeJa": "会議の主催者がすべての基調講演者のホテル宿泊を手配します。",
-            "contexts": [
-                  {
-                        "ctx": "国際会議",
-                        "cloze": "The conference organizers will arrange hotel _____ for all keynote speakers.",
-                        "ja": "会議の主催者がすべての基調講演者のホテル宿泊を手配します。"
-                  },
-                  {
-                        "ctx": "配慮・便宜",
-                        "cloze": "Please notify HR if you need any special _____ during the written exam.",
-                        "ja": "筆記試験にあたり特別な配慮が必要な場合は人事部までお知らせください。"
-                  }
-            ],
-            "etymology": "ac-（〜へ）＋commod（都合よく合わせる）。相手に合わせて場所を提供するイメージ。",
-            "confusable": "アメリカ英語では複数形 accommodations で「宿泊施設」を指すことが多い。",
-            "confusablePair": {
-                  "pairWord": "recommendation",
-                  "pairMeaning": "推薦・おすすめ",
-                  "diff": "accommodation＝宿泊施設・配慮 / recommendation＝推薦状・推奨"
-            }
-      },
-      {
-            "id": "tsl-017",
-            "word": "banquet",
-            "pos": "名詞",
-            "phonetic": "/ˈbæŋkwɪt/",
-            "tag": "会議・企画",
-            "meaning": "宴会・晩餐会・公式ディナー",
-            "cloze": "The awards _____ will be held in the Grand Ballroom on Friday evening.",
-            "clozeJa": "表彰晩餐会は金曜の夕方にグランドボールルームで開催されます。",
-            "contexts": [
-                  {
-                        "ctx": "表彰式",
-                        "cloze": "The awards _____ will be held in the Grand Ballroom on Friday evening.",
-                        "ja": "表彰晩餐会は金曜の夕方にグランドボールルームで開催されます。"
-                  },
-                  {
-                        "ctx": "ホテル手配",
-                        "cloze": "We reserved the hotel's main _____ hall for 150 retiring employees and guests.",
-                        "ja": "退職社員と来賓150名のためにホテルのメイン宴会場を予約しました。"
-                  }
-            ],
-            "etymology": "イタリア語 banchetto（小さなベンチ・食卓）が語源。",
-            "confusable": "banquet hall（宴会場）、annual banquet（年次晩餐会）。catering と一緒に出やすい。",
-            "confusablePair": {
-                  "pairWord": "bouquet",
-                  "pairMeaning": "花束",
-                  "diff": "banquet＝公式な宴会・晩餐会 / bouquet＝お祝いなどで贈る花束"
-            }
-      },
-      {
-            "id": "tsl-018",
-            "word": "catering",
-            "pos": "名詞",
-            "phonetic": "/ˈkeɪtərɪŋ/",
-            "tag": "会議・企画",
-            "meaning": "ケータリング・出張料理サービス",
-            "cloze": "Ms. Sato is responsible for coordinating _____ for the client appreciation event.",
-            "clozeJa": "佐藤さんは顧客感謝イベントのケータリング手配を担当しています。",
-            "contexts": [
-                  {
-                        "ctx": "イベント企画",
-                        "cloze": "Ms. Sato is responsible for coordinating _____ for the client appreciation event.",
-                        "ja": "佐藤さんは顧客感謝イベントのケータリング手配を担当しています。"
-                  },
-                  {
-                        "ctx": "社内研修",
-                        "cloze": "The office manager confirmed the _____ order for vegetarian box lunches.",
-                        "ja": "総務担当はベジタリアン弁当のケータリング注文を確定しました。"
-                  }
-            ],
-            "etymology": "cater（食料を調達する・要望に応える）の名詞形。",
-            "confusable": "cater to 〜（〜のニーズに応える）という動詞表現もPart 7でよく出る。",
-            "confusablePair": {
-                  "pairWord": "cafeteria",
-                  "pairMeaning": "社員食堂・カフェテリア",
-                  "diff": "catering＝会場へ料理を届ける出張サービス / cafeteria＝建物内にある食堂"
-            }
-      },
-      {
-            "id": "tsl-019",
-            "word": "exhibition",
-            "pos": "名詞",
-            "phonetic": "/ˌeksɪˈbɪʃən/",
-            "tag": "会議・企画",
-            "meaning": "展示会・博覧会",
-            "cloze": "Over 200 robotics startups showcased their prototypes at the trade _____.",
-            "clozeJa": "200社以上のロボティクス系スタートアップが展示会で試作品を披露しました。",
-            "contexts": [
-                  {
-                        "ctx": "展示会",
-                        "cloze": "Over 200 robotics startups showcased their prototypes at the trade _____.",
-                        "ja": "200社以上のロボティクス系スタートアップが展示会で試作品を披露しました。"
-                  },
-                  {
-                        "ctx": "美術館",
-                        "cloze": "The city museum's photography _____ has been extended through next Sunday.",
-                        "ja": "市立美術館の写真展は来週の日曜日まで会期が延長されました。"
-                  }
-            ],
-            "etymology": "ex-（外に）＋hibit（持つ）。外に出して見せること。",
-            "confusable": "on exhibition / on display（展示中で）。動詞形は exhibit（展示する）。",
-            "confusablePair": {
-                  "pairWord": "prohibition",
-                  "pairMeaning": "禁止",
-                  "diff": "exhibition＝外に出して見せる展示会 / prohibition＝行為を差し止める禁止"
-            }
-      },
-      {
-            "id": "tsl-020",
-            "word": "venue",
-            "pos": "名詞",
-            "phonetic": "/ˈvenjuː/",
-            "tag": "会議・企画",
-            "meaning": "会場・開催地",
-            "cloze": "Because attendance doubled, we moved the workshop to a larger _____.",
-            "clozeJa": "参加者が倍増したため、ワークショップをより広い会場へ移しました。",
-            "contexts": [
-                  {
-                        "ctx": "ワークショップ",
-                        "cloze": "Because attendance doubled, we moved the workshop to a larger _____.",
-                        "ja": "参加者が倍増したため、ワークショップをより広い会場へ移しました。"
-                  },
-                  {
-                        "ctx": "音楽・公演",
-                        "cloze": "The newly renovated concert _____ offers improved acoustics and extra seating.",
-                        "ja": "改装されたばかりのコンサート会場は音響が向上し座席も増えました。"
-                  }
-            ],
-            "etymology": "フランス語 venir（来る）由来。「人々が集まって来る場所」。",
-            "confusable": "location / site と言い換えられやすい。concert venue, conference venue。",
-            "confusablePair": {
-                  "pairWord": "revenue",
-                  "pairMeaning": "売上高・歳入",
-                  "diff": "venue＝イベントの開催会場 / revenue＝企業の総売上・収入（re-＋venue）"
-            }
-      },
-      {
-            "id": "tsl-021",
-            "word": "agenda",
-            "pos": "名詞",
-            "phonetic": "/əˈdʒendə/",
-            "tag": "会議・企画",
-            "meaning": "（会議の）議題・予定表",
-            "cloze": "The first item on today's _____ is the quarterly marketing budget.",
-            "clozeJa": "本日の議題の最初の項目は、四半期マーケティング予算です。",
-            "contexts": [
-                  {
-                        "ctx": "社内会議",
-                        "cloze": "The first item on today's _____ is the quarterly marketing budget.",
-                        "ja": "本日の議題の最初の項目は、四半期マーケティング予算です。"
-                  },
-                  {
-                        "ctx": "メール連絡",
-                        "cloze": "Please email me any topics you would like added to Friday's meeting _____.",
-                        "ja": "金曜日の会議の議題に追加してほしいトピックがあればメールしてください。"
-                  }
-            ],
-            "etymology": "ラテン語 agere（行う）の「なされるべきこと」。",
-            "confusable": "on the agenda（議題に載っている）。itinerary（旅程）との混同に注意。",
-            "confusablePair": {
-                  "pairWord": "minutes",
-                  "pairMeaning": "議事録（会議後の記録）",
-                  "diff": "agenda＝会議前に配る議題表 / minutes＝会議後にまとめる議事録"
-            }
-      },
-      {
-            "id": "tsl-022",
-            "word": "postpone",
-            "pos": "動詞",
-            "phonetic": "/poʊstˈpoʊn/",
-            "tag": "会議・企画",
-            "meaning": "〜を延期する",
-            "cloze": "Management decided to _____ the product launch until next spring.",
-            "clozeJa": "経営陣は新製品の発売を来春まで延期することを決定しました。",
-            "contexts": [
-                  {
-                        "ctx": "製品発表",
-                        "cloze": "Management decided to _____ the product launch until next spring.",
-                        "ja": "経営陣は新製品の発売を来春まで延期することを決定しました。"
-                  },
-                  {
-                        "ctx": "屋外イベント",
-                        "cloze": "Heavy rain forced the organizers to _____ the charity run by one week.",
-                        "ja": "大雨のため主催者はチャリティランを1週間延期せざるを得ませんでした。"
-                  }
-            ],
-            "etymology": "post-（後ろに）＋pone（置く）。予定を後ろにずらすイメージ。",
-            "confusable": "put off / delay / reschedule と言い換え問題で頻出。後ろは動名詞（-ing）をとる。",
-            "confusablePair": {
-                  "pairWord": "propose",
-                  "pairMeaning": "〜を提案する",
-                  "diff": "postpone＝予定を後日に延期する / propose＝新しい案を提案する"
-            }
-      },
-      {
-            "id": "tsl-023",
-            "word": "installation",
-            "pos": "名詞",
-            "phonetic": "/ˌɪnstəˈleɪʃən/",
-            "tag": "設備・保守",
-            "meaning": "設置・取り付け・インストール",
-            "cloze": "The technician will complete the _____ of the new security cameras by noon.",
-            "clozeJa": "技術者は正午までに新しい防犯カメラの設置を完了します。",
-            "contexts": [
-                  {
-                        "ctx": "オフィス設備",
-                        "cloze": "The technician will complete the _____ of the new security cameras by noon.",
-                        "ja": "技術者は正午までに新しい防犯カメラの設置を完了します。"
-                  },
-                  {
-                        "ctx": "ITサポート",
-                        "cloze": "Restart your computer once the software _____ finishes.",
-                        "ja": "ソフトウェアのインストールが終わったらPCを再起動してください。"
-                  }
-            ],
-            "etymology": "in-（中に）＋stall（場所・区画）。所定の場所に据え付けること。",
-            "confusable": "install（動詞）→ installation（名詞）。equipment installation が頻出セット。",
-            "confusablePair": {
-                  "pairWord": "installment",
-                  "pairMeaning": "分割払いの1回分",
-                  "diff": "installation＝機器やソフトの設置 / installment＝分割払いの各回分"
-            }
-      },
-      {
-            "id": "tsl-024",
-            "word": "upgrade",
-            "pos": "動詞/名詞",
-            "phonetic": "/ʌpˈɡreɪd/",
-            "tag": "設備・保守",
-            "meaning": "アップグレードする・改良（品）",
-            "cloze": "The IT department plans to _____ all office computers over the weekend.",
-            "clozeJa": "IT部門は週末にかけてオフィスの全PCをアップグレードする予定です。",
-            "contexts": [
-                  {
-                        "ctx": "ITシステム",
-                        "cloze": "The IT department plans to _____ all office computers over the weekend.",
-                        "ja": "IT部門は週末にかけてオフィスの全PCをアップグレードする予定です。"
-                  },
-                  {
-                        "ctx": "ホテル・出張",
-                        "cloze": "Loyalty members are eligible for a complimentary room _____ upon check-in.",
-                        "ja": "会員の方はチェックイン時に無料の客室アップグレードの対象となります。"
-                  }
-            ],
-            "etymology": "up（上へ）＋grade（等級）。ワンランク上に引き上げるイメージ。",
-            "confusable": "update（最新情報に更新）vs upgrade（性能や等級そのものを格上げ）。",
-            "confusablePair": {
-                  "pairWord": "update",
-                  "pairMeaning": "最新情報に更新する",
-                  "diff": "upgrade＝性能や等級をワンランク上げる / update＝情報や版を最新にする"
-            }
-      },
-      {
-            "id": "tsl-025",
-            "word": "maintenance",
-            "pos": "名詞",
-            "phonetic": "/ˈmeɪntənəns/",
-            "tag": "設備・保守",
-            "meaning": "保守・点検・維持管理",
-            "cloze": "The elevator will be out of service on Tuesday for routine _____.",
-            "clozeJa": "エレベーターは定期点検のため、火曜日は運転を休止します。",
-            "contexts": [
-                  {
-                        "ctx": "ビル管理",
-                        "cloze": "The elevator will be out of service on Tuesday for routine _____.",
-                        "ja": "エレベーターは定期点検のため、火曜日は運転を休止します。"
-                  },
-                  {
-                        "ctx": "Webサービス",
-                        "cloze": "The online portal will be temporarily offline tonight for scheduled server _____.",
-                        "ja": "オンラインポータルは今夜、定期サーバー保守のため一時停止します。"
-                  }
-            ],
-            "etymology": "main（手）＋ten（保つ）。手で支えて良い状態を保ち続けること。",
-            "confusable": "routine maintenance（定期点検）、undergo maintenance（点検を受ける）。綴りに注意！",
-            "confusablePair": {
-                  "pairWord": "renovation",
-                  "pairMeaning": "改装・リノベーション",
-                  "diff": "maintenance＝今の状態を保つ点検・保守 / renovation＝古くした建物を新しく改装"
-            }
-      },
-      {
-            "id": "tsl-026",
-            "word": "compatible",
-            "pos": "形容詞",
-            "phonetic": "/kəmˈpætəbəl/",
-            "tag": "設備・保守",
-            "meaning": "互換性がある・両立する",
-            "cloze": "Make sure the replacement printer cartridge is _____ with your model.",
-            "clozeJa": "交換用プリンターカートリッジがお使いの機種と互換性があるか確認してください。",
-            "contexts": [
-                  {
-                        "ctx": "OA機器",
-                        "cloze": "Make sure the replacement printer cartridge is _____ with your model.",
-                        "ja": "交換用プリンターカートリッジがお使いの機種と互換性があるか確認してください。"
-                  },
-                  {
-                        "ctx": "アプリ・IT",
-                        "cloze": "The updated mobile app is fully _____ with both iOS and Android devices.",
-                        "ja": "更新されたモバイルアプリはiOSとAndroidの両端末に完全対応しています。"
-                  }
-            ],
-            "etymology": "com-（共に）＋pati（感じる・耐える）。一緒にうまくやっていけるイメージ。",
-            "confusable": "be compatible with 〜（〜と互換性がある）。前置詞 with がPart 5の定番！",
-            "confusablePair": {
-                  "pairWord": "competitive",
-                  "pairMeaning": "競争力のある",
-                  "diff": "compatible＝機器や方針の互換性がある / competitive＝価格や性能の競争力が高い"
-            }
-      },
-      {
-            "id": "tsl-027",
-            "word": "malfunction",
-            "pos": "名詞/動詞",
-            "phonetic": "/ˌmælˈfʌŋkʃən/",
-            "tag": "設備・保守",
-            "meaning": "故障・誤作動（する）",
-            "cloze": "A minor sensor _____ caused the assembly line to stop briefly.",
-            "clozeJa": "軽微なセンサーの誤作動により、組立ラインが一時停止しました。",
-            "contexts": [
-                  {
-                        "ctx": "工場・製造",
-                        "cloze": "A minor sensor _____ caused the assembly line to stop briefly.",
-                        "ja": "軽微なセンサーの誤作動により、組立ラインが一時停止しました。"
-                  },
-                  {
-                        "ctx": "オフィス",
-                        "cloze": "Please call the help desk immediately if the badge scanner begins to _____.",
-                        "ja": "社員証スキャナーが誤作動し始めたら直ちにヘルプデスクへ連絡してください。"
-                  }
-            ],
-            "etymology": "mal-（悪い）＋function（機能）。malware（悪意あるソフト）の mal と同じ。",
-            "confusable": "break down / stop working と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "defect",
-                  "pairMeaning": "（製造上の）欠陥・傷",
-                  "diff": "malfunction＝稼働中の故障・誤作動 / defect＝最初から製品にある欠陥・不良"
-            }
-      },
-      {
-            "id": "tsl-028",
-            "word": "renovation",
-            "pos": "名詞",
-            "phonetic": "/ˌrenəˈveɪʃən/",
-            "tag": "設備・保守",
-            "meaning": "改装・改修・リノベーション",
-            "cloze": "The downtown branch will remain closed for _____ throughout July.",
-            "clozeJa": "中心街の支店は改装のため7月中は休業となります。",
-            "contexts": [
-                  {
-                        "ctx": "店舗案内",
-                        "cloze": "The downtown branch will remain closed for _____ throughout July.",
-                        "ja": "中心街の支店は改装のため7月中は休業となります。"
-                  },
-                  {
-                        "ctx": "大学・施設",
-                        "cloze": "After a six-month _____, the science library reopened with twice as many study rooms.",
-                        "ja": "6か月の改装を経て、理系図書館は2倍の学習室を備えて再開館しました。"
-                  }
-            ],
-            "etymology": "re-（再び）＋nov（新しい）。古くなった建物を再び新しくすること。",
-            "confusable": "undergo renovation（改装中である）。remodel と言い換えられることも多い。",
-            "confusablePair": {
-                  "pairWord": "innovation",
-                  "pairMeaning": "技術革新・イノベーション",
-                  "diff": "renovation＝建物の改装・修復 / innovation＝新しい技術や仕組みの革新"
-            }
-      },
-      {
-            "id": "tsl-029",
-            "word": "merger",
-            "pos": "名詞",
-            "phonetic": "/ˈmɜːrdʒər/",
-            "tag": "財務・契約",
-            "meaning": "（企業の）合併",
-            "cloze": "Following the _____, the two logistics firms will share a unified distribution network.",
-            "clozeJa": "合併後、2つの物流企業は統合された配送網を共有します。",
-            "contexts": [
-                  {
-                        "ctx": "企業ニュース",
-                        "cloze": "Following the _____, the two logistics firms will share a unified distribution network.",
-                        "ja": "合併後、2つの物流企業は統合された配送網を共有します。"
-                  },
-                  {
-                        "ctx": "社内通達",
-                        "cloze": "Shareholders voted overwhelmingly to approve the _____ with GreenGrid Energy.",
-                        "ja": "株主たちはグリーングリッド・エナジーとの合併を圧倒的多数で承認しました。"
-                  }
-            ],
-            "etymology": "merge（溶け込む・合流する）の名詞形。",
-            "confusable": "merger and acquisition（M&A＝合併と買収）で acquisition とセット出現。",
-            "confusablePair": {
-                  "pairWord": "margin",
-                  "pairMeaning": "利ざや・余白",
-                  "diff": "merger＝企業同士の合併 / margin＝利益率（profit margin）やページの余白"
-            }
-      },
-      {
-            "id": "tsl-030",
-            "word": "acquisition",
-            "pos": "名詞",
-            "phonetic": "/ˌækwɪˈzɪʃən/",
-            "tag": "財務・契約",
-            "meaning": "買収・獲得・取得",
-            "cloze": "The _____ of Apex Tech expanded our presence in the Asian market.",
-            "clozeJa": "エイペックス・テックの買収により、アジア市場での当社の存在感が拡大しました。",
-            "contexts": [
-                  {
-                        "ctx": "M&A",
-                        "cloze": "The _____ of Apex Tech expanded our presence in the Asian market.",
-                        "ja": "エイペックス・テックの買収により、アジア市場での当社の存在感が拡大しました。"
-                  },
-                  {
-                        "ctx": "採用・人事",
-                        "cloze": "Our talent _____ team attends three university career fairs every autumn.",
-                        "ja": "当社の人材獲得チームは毎秋3つの大学就職説明会に参加しています。"
-                  }
-            ],
-            "etymology": "ac-（〜へ）＋quis（求める）＝acquire（手に入れる）の名詞形。",
-            "confusable": "require（必要とする）とスペルが似ているので混同注意！",
-            "confusablePair": {
-                  "pairWord": "requirement",
-                  "pairMeaning": "必要条件・要件",
-                  "diff": "acquisition＝買収・獲得（acquire） / requirement＝必要条件（require）"
-            }
-      },
-      {
-            "id": "tsl-031",
-            "word": "subsidiary",
-            "pos": "名詞/形容詞",
-            "phonetic": "/səbˈsɪdieri/",
-            "tag": "財務・契約",
-            "meaning": "子会社・補助的な",
-            "cloze": "The manufacturer opened a wholly owned _____ in Osaka last year.",
-            "clozeJa": "そのメーカーは昨年、大阪に完全子会社を設立しました。",
-            "contexts": [
-                  {
-                        "ctx": "企業組織",
-                        "cloze": "The manufacturer opened a wholly owned _____ in Osaka last year.",
-                        "ja": "そのメーカーは昨年、大阪に完全子会社を設立しました。"
-                  },
-                  {
-                        "ctx": "海外展開",
-                        "cloze": "Our European _____ handles all regional sales and customer support.",
-                        "ja": "当社の欧州子会社が地域全体の営業と顧客サポートを担っています。"
-                  }
-            ],
-            "etymology": "sub-（下に）＋sid（座る）。親会社の下で支える会社。",
-            "confusable": "subsidy（補助金）と語形がそっくり！subsidiary＝子会社、subsidy＝補助金。",
-            "confusablePair": {
-                  "pairWord": "subsidy",
-                  "pairMeaning": "補助金・助成金",
-                  "diff": "subsidiary＝親会社傘下の子会社 / subsidy＝政府などから出る補助金"
-            }
-      },
-      {
-            "id": "tsl-032",
-            "word": "receipt",
-            "pos": "名詞",
-            "phonetic": "/rɪˈsiːt/",
-            "tag": "財務・契約",
-            "meaning": "領収書・受け取り・受領",
-            "cloze": "Please retain your original _____ to claim reimbursement for meal expenses.",
-            "clozeJa": "食事代の経費精算を申請するため、領収書の原本を保管してください。",
-            "contexts": [
-                  {
-                        "ctx": "経費精算",
-                        "cloze": "Please retain your original _____ to claim reimbursement for meal expenses.",
-                        "ja": "食事代の経費精算を申請するため、領収書の原本を保管してください。"
-                  },
-                  {
-                        "ctx": "ビジネスメール",
-                        "cloze": "Upon _____ of the signed contract, we will begin onboarding immediately.",
-                        "ja": "署名済み契約書を受領次第、直ちに導入手続きを開始いたします。"
-                  }
-            ],
-            "etymology": "receive（受け取る）の名詞形。p は発音しない黙字。",
-            "confusable": "upon receipt of 〜（〜を受け取り次第）はビジネスメールの超頻出熟語。",
-            "confusablePair": {
-                  "pairWord": "recipe",
-                  "pairMeaning": "料理のレシピ・秘訣",
-                  "diff": "receipt＝領収書・受領（pは黙字） / recipe＝料理の作り方（レシピー）"
-            }
-      },
-      {
-            "id": "tsl-033",
-            "word": "reimburse",
-            "pos": "動詞",
-            "phonetic": "/ˌriːɪmˈbɜːrs/",
-            "tag": "財務・契約",
-            "meaning": "（経費などを）払い戻す・精算する",
-            "cloze": "The company will _____ employees for approved conference travel costs.",
-            "clozeJa": "会社は承認された会議出張費を社員に精算・払い戻しします。",
-            "contexts": [
-                  {
-                        "ctx": "出張精算",
-                        "cloze": "The company will _____ employees for approved conference travel costs.",
-                        "ja": "会社は承認された会議出張費を社員に精算・払い戻しします。"
-                  },
-                  {
-                        "ctx": "研究室・備品",
-                        "cloze": "Submit the lab supply form by Friday so the office can _____ you next week.",
-                        "ja": "来週精算できるよう、金曜までに実験備品の申請書を提出してください。"
-                  }
-            ],
-            "etymology": "re-（戻す）＋im-（中に）＋burse（財布）。立て替えたお金を財布に戻す。",
-            "confusable": "reimburse [人] for [費用] の語順がPart 5の鉄板！名詞形は reimbursement。",
-            "confusablePair": {
-                  "pairWord": "refund",
-                  "pairMeaning": "（商品代金を）返金する",
-                  "diff": "reimburse＝立て替えた経費の精算 / refund＝商品返品などの代金返金"
-            }
-      },
-      {
-            "id": "tsl-034",
-            "word": "quarterly",
-            "pos": "形容詞/副詞",
-            "phonetic": "/ˈkwɔːrtərli/",
-            "tag": "財務・契約",
-            "meaning": "四半期ごとの（に）・年4回の",
-            "cloze": "Revenue grew by 12 percent according to the latest _____ earnings report.",
-            "clozeJa": "最新の四半期決算報告によると、売上高は12%増加しました。",
-            "contexts": [
-                  {
-                        "ctx": "決算",
-                        "cloze": "Revenue grew by 12 percent according to the latest _____ earnings report.",
-                        "ja": "最新の四半期決算報告によると、売上高は12%増加しました。"
-                  },
-                  {
-                        "ctx": "社内報",
-                        "cloze": "Our research team publishes a _____ newsletter summarizing recent patents.",
-                        "ja": "研究チームは最近の特許をまとめた季刊ニュースレターを発行しています。"
-                  }
-            ],
-            "etymology": "quarter（4分の1＝3か月）＋-ly。",
-            "confusable": "quarterly report（四半期報告）、annual（年1回）、biannual（年2回）と整理。",
-            "confusablePair": {
-                  "pairWord": "annual",
-                  "pairMeaning": "年1回の・毎年の",
-                  "diff": "quarterly＝3か月ごと（年4回） / annual＝1年ごと（年1回）"
-            }
-      },
-      {
-            "id": "tsl-035",
-            "word": "applicant",
-            "pos": "名詞",
-            "phonetic": "/ˈæplɪkənt/",
-            "tag": "人事・採用",
-            "meaning": "応募者・志願者",
-            "cloze": "Each _____ must submit a résumé and two professional references.",
-            "clozeJa": "各応募者は履歴書と2通の推薦状を提出しなければなりません。",
-            "contexts": [
-                  {
-                        "ctx": "採用",
-                        "cloze": "Each _____ must submit a résumé and two professional references.",
-                        "ja": "各応募者は履歴書と2通の推薦状を提出しなければなりません。"
-                  },
-                  {
-                        "ctx": "奨学金",
-                        "cloze": "More than 300 graduate students became _____ for the overseas fellowship.",
-                        "ja": "300名以上の大学院生が海外フェローシップの応募者となりました。"
-                  }
-            ],
-            "etymology": "apply（申し込む）＋-ant（人）。",
-            "confusable": "application（応募・申込書）、applicable（該当する）と品詞問題で3点セット。",
-            "confusablePair": {
-                  "pairWord": "appliance",
-                  "pairMeaning": "電化製品・器具",
-                  "diff": "applicant＝求人などの応募者 / appliance＝冷蔵庫などの家庭用電化製品"
-            }
-      },
-      {
-            "id": "tsl-036",
-            "word": "eligible",
-            "pos": "形容詞",
-            "phonetic": "/ˈelɪdʒəbəl/",
-            "tag": "人事・採用",
-            "meaning": "資格がある・対象となる",
-            "cloze": "Full-time staff who have worked for one year are _____ for paid parental leave.",
-            "clozeJa": "1年間勤務した正社員は有給の育児休業の対象となります。",
-            "contexts": [
-                  {
-                        "ctx": "福利厚生",
-                        "cloze": "Full-time staff who have worked for one year are _____ for paid parental leave.",
-                        "ja": "1年間勤務した正社員は有給の育児休業の対象となります。"
-                  },
-                  {
-                        "ctx": "割引キャンペーン",
-                        "cloze": "Orders over $100 are automatically _____ for free express shipping.",
-                        "ja": "100ドル以上のご注文は自動的に速達送料無料の対象となります。"
-                  }
-            ],
-            "etymology": "e-（外へ）＋lig（選ぶ＝elect）。選び出される資格があるイメージ。",
-            "confusable": "be eligible for [名詞] / be eligible to [動詞] がPart 5頻出。",
-            "confusablePair": {
-                  "pairWord": "legible",
-                  "pairMeaning": "（文字が）読みやすい",
-                  "diff": "eligible＝条件を満たし資格がある / legible＝手書き文字などが判読できる"
-            }
-      },
-      {
-            "id": "tsl-037",
-            "word": "mandatory",
-            "pos": "形容詞",
-            "phonetic": "/ˈmændətɔːri/",
-            "tag": "人事・採用",
-            "meaning": "必須の・義務的な",
-            "cloze": "Attendance at Friday's workplace safety orientation is _____ for all new hires.",
-            "clozeJa": "金曜日の職場安全オリエンテーションへの出席は、全新入社員に義務付けられています。",
-            "contexts": [
-                  {
-                        "ctx": "安全研修",
-                        "cloze": "Attendance at Friday's workplace safety orientation is _____ for all new hires.",
-                        "ja": "金曜日の職場安全オリエンテーションへの出席は、全新入社員に義務付けられています。"
-                  },
-                  {
-                        "ctx": "実験室",
-                        "cloze": "Wearing protective goggles is strictly _____ inside the chemical laboratory.",
-                        "ja": "化学実験室内では保護メガネの着用が厳格に義務付けられています。"
-                  }
-            ],
-            "etymology": "mandate（命令・権限）＋-ory。",
-            "confusable": "required / compulsory と言い換え。対義語は optional（任意の）。",
-            "confusablePair": {
-                  "pairWord": "optional",
-                  "pairMeaning": "任意の・選択式の",
-                  "diff": "mandatory＝必ず守る必須・義務 / optional＝選んでも選ばなくてもよい任意"
-            }
-      },
-      {
-            "id": "tsl-038",
-            "word": "orientation",
-            "pos": "名詞",
-            "phonetic": "/ˌɔːriənˈteɪʃən/",
-            "tag": "人事・採用",
-            "meaning": "新人研修・オリエンテーション・方向付け",
-            "cloze": "New interns will tour the laboratory during Monday morning's _____.",
-            "clozeJa": "新しいインターンは月曜朝のオリエンテーションで研究室を見学します。",
-            "contexts": [
-                  {
-                        "ctx": "インターン",
-                        "cloze": "New interns will tour the laboratory during Monday morning's _____.",
-                        "ja": "新しいインターンは月曜朝のオリエンテーションで研究室を見学します。"
-                  },
-                  {
-                        "ctx": "材料科学",
-                        "cloze": "X-ray diffraction revealed the crystal _____ of the thin polymer film.",
-                        "ja": "X線回折によって高分子薄膜の結晶配向（向き）が明らかになりました。"
-                  }
-            ],
-            "etymology": "orient（東＝方角を定める）。新しい環境で進む方向を教えること。",
-            "confusable": "new-employee orientation（新入社員研修）。Part 3/4の定番トピック。",
-            "confusablePair": {
-                  "pairWord": "organization",
-                  "pairMeaning": "組織・団体",
-                  "diff": "orientation＝新人説明会・方向付け / organization＝会社や団体そのもの"
-            }
-      },
-      {
-            "id": "tsl-039",
-            "word": "recruit",
-            "pos": "動詞/名詞",
-            "phonetic": "/rɪˈkruːt/",
-            "tag": "人事・採用",
-            "meaning": "採用する・募集する・新入社員",
-            "cloze": "Our HR division is working to _____ experienced software engineers.",
-            "clozeJa": "当社の人事部は経験豊富なソフトウェアエンジニアの採用に取り組んでいます。",
-            "contexts": [
-                  {
-                        "ctx": "採用活動",
-                        "cloze": "Our HR division is working to _____ experienced software engineers.",
-                        "ja": "当社の人事部は経験豊富なソフトウェアエンジニアの採用に取り組んでいます。"
-                  },
-                  {
-                        "ctx": "ボランティア",
-                        "cloze": "The festival committee hopes to _____ 50 bilingual volunteers by May.",
-                        "ja": "フェスティバル委員会は5月までにバイリンガルのボランティア50名を募る予定です。"
-                  }
-            ],
-            "etymology": "re-（再び）＋cruit（成長する・増やす）。組織を補強するために人を加える。",
-            "confusable": "recruitment（採用活動）、hire / employ と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "resign",
-                  "pairMeaning": "辞職する・退任する",
-                  "diff": "recruit＝新しい人材を仲間に迎える / resign＝自分から職を辞める"
-            }
-      },
-      {
-            "id": "tsl-040",
-            "word": "supervisor",
-            "pos": "名詞",
-            "phonetic": "/ˈsuːpərvaɪzər/",
-            "tag": "人事・採用",
-            "meaning": "上司・監督者",
-            "cloze": "All overtime hours must be approved in writing by your immediate _____.",
-            "clozeJa": "残業時間はすべて直属の上司による書面承認が必要です。",
-            "contexts": [
-                  {
-                        "ctx": "勤怠管理",
-                        "cloze": "All overtime hours must be approved in writing by your immediate _____.",
-                        "ja": "残業時間はすべて直属の上司による書面承認が必要です。"
-                  },
-                  {
-                        "ctx": "大学研究",
-                        "cloze": "Before submitting the abstract, ask your thesis _____ to review the figures.",
-                        "ja": "要旨を提出する前に、指導教員に図表を確認してもらいましょう。"
-                  }
-            ],
-            "etymology": "super-（上から）＋vis（見る）＋-or。上から見守って管理する人。",
-            "confusable": "immediate supervisor（直属の上司）。動詞は supervise（監督する）。",
-            "confusablePair": {
-                  "pairWord": "advisor",
-                  "pairMeaning": "助言者・アドバイザー",
-                  "diff": "supervisor＝業務を指揮・承認する上司 / advisor＝専門的な助言を行う相談役"
-            }
-      },
-      {
-            "id": "tsl-041",
-            "word": "subsidy",
-            "pos": "名詞",
-            "phonetic": "/ˈsʌbsədi/",
-            "tag": "財務・契約",
-            "meaning": "補助金・助成金",
-            "cloze": "The city government offers a _____ to businesses that install solar panels.",
-            "clozeJa": "市政府は太陽光パネルを設置する企業に補助金を提供しています。",
-            "contexts": [
-                  {
-                        "ctx": "行政・環境",
-                        "cloze": "The city government offers a _____ to businesses that install solar panels.",
-                        "ja": "市政府は太陽光パネルを設置する企業に補助金を提供しています。"
-                  },
-                  {
-                        "ctx": "福利厚生",
-                        "cloze": "Employees receive a monthly commuter _____ covering public transit passes.",
-                        "ja": "社員は公共交通機関の定期代をカバーする毎月の通勤補助を受け取れます。"
-                  }
-            ],
-            "etymology": "sub-（下から）＋sid（座って支える）。経済的に下支えするお金。",
-            "confusable": "subsidiary（子会社）との混同がTOEIC最頻出トラップ！",
-            "confusablePair": {
-                  "pairWord": "subsidiary",
-                  "pairMeaning": "子会社",
-                  "diff": "subsidy＝補助金・助成金 / subsidiary＝親会社の下にある子会社"
-            }
-      },
-      {
-            "id": "tsl-042",
-            "word": "comply",
-            "pos": "動詞",
-            "phonetic": "/kəmˈplaɪ/",
-            "tag": "法務・品質",
-            "meaning": "（規則・要望に）従う・準拠する",
-            "cloze": "All imported batteries must _____ with international safety regulations.",
-            "clozeJa": "輸入されるすべてのバッテリーは国際安全規制に準拠しなければなりません。",
-            "contexts": [
-                  {
-                        "ctx": "品質規格",
-                        "cloze": "All imported batteries must _____ with international safety regulations.",
-                        "ja": "輸入されるすべてのバッテリーは国際安全規制に準拠しなければなりません。"
-                  },
-                  {
-                        "ctx": "社内規定",
-                        "cloze": "Contractors are expected to _____ with our data privacy policy at all times.",
-                        "ja": "業務委託先は常に当社のデータプライバシー方針に従うことが求められます。"
-                  }
-            ],
-            "etymology": "com-（完全に）＋ply（満たす）。規則の要求をきっちり満たすイメージ。",
-            "confusable": "comply with 〜（〜に従う）は前置詞 with とセットでPart 5鉄板。名詞は compliance。",
-            "confusablePair": {
-                  "pairWord": "imply",
-                  "pairMeaning": "ほのめかす・暗に示す",
-                  "diff": "comply (with)＝規則に従う / imply＝言葉の裏で暗に示す"
-            }
-      },
-      {
-            "id": "tsl-043",
-            "word": "implement",
-            "pos": "動詞",
-            "phonetic": "/ˈɪmplɪment/",
-            "tag": "会議・企画",
-            "meaning": "（計画・方針を）実行する・導入する",
-            "cloze": "The factory will _____ an automated quality inspection system next quarter.",
-            "clozeJa": "工場は来四半期に自動品質検査システムを導入します。",
-            "contexts": [
-                  {
-                        "ctx": "製造・DX",
-                        "cloze": "The factory will _____ an automated quality inspection system next quarter.",
-                        "ja": "工場は来四半期に自動品質検査システムを導入します。"
-                  },
-                  {
-                        "ctx": "人事施策",
-                        "cloze": "Based on staff feedback, management decided to _____ flexible working hours.",
-                        "ja": "社員の声を受け、経営陣はフレックスタイム制を実行することにしました。"
-                  }
-            ],
-            "etymology": "im-（中に）＋ple（満たす）。計画に中身を詰めて現実にするイメージ。",
-            "confusable": "carry out / put into practice と言い換え。名詞形は implementation。",
-            "confusablePair": {
-                  "pairWord": "complement",
-                  "pairMeaning": "補完する・引き立てる",
-                  "diff": "implement＝計画や制度を実行する / complement＝互いに補い合って完璧にする"
-            }
-      },
-      {
-            "id": "tsl-044",
-            "word": "complimentary",
-            "pos": "形容詞",
-            "phonetic": "/ˌkɑːmplɪˈmentəri/",
-            "tag": "出張・予約",
-            "meaning": "無料の・優待の・称賛の",
-            "cloze": "Hotel guests enjoy a _____ breakfast buffet in the lobby lounge each morning.",
-            "clozeJa": "宿泊客は毎朝ロビーラウンジで無料の朝食ビュッフェを楽しめます。",
-            "contexts": [
-                  {
-                        "ctx": "ホテル",
-                        "cloze": "Hotel guests enjoy a _____ breakfast buffet in the lobby lounge each morning.",
-                        "ja": "宿泊客は毎朝ロビーラウンジで無料の朝食ビュッフェを楽しめます。"
-                  },
-                  {
-                        "ctx": "展示会",
-                        "cloze": "Registered attendees will receive two _____ passes to the evening reception.",
-                        "ja": "事前登録者は夜のレセプションの無料招待券を2枚受け取れます。"
-                  }
-            ],
-            "etymology": "compliment（お祝いの挨拶・敬意）から「敬意を表して無料で差し上げる」。",
-            "confusable": "free / at no charge と言い換え。complementary（補完的な）と1文字違い！",
-            "confusablePair": {
-                  "pairWord": "complementary",
-                  "pairMeaning": "相互補完的な",
-                  "diff": "complimentary (i)＝無料の・優待の / complementary (e)＝互いに補い合う"
-            }
-      },
-      {
-            "id": "tsl-045",
-            "word": "delegate",
-            "pos": "動詞/名詞",
-            "phonetic": "/ˈdelɪɡeɪt/",
-            "tag": "人事・採用",
-            "meaning": "（権限・仕事を）委任する／代表者",
-            "cloze": "Effective managers know how to _____ routine tasks to junior team members.",
-            "clozeJa": "優秀なマネージャーは定型業務を若手メンバーにうまく任せる方法を知っています。",
-            "contexts": [
-                  {
-                        "ctx": "マネジメント",
-                        "cloze": "Effective managers know how to _____ routine tasks to junior team members.",
-                        "ja": "優秀なマネージャーは定型業務を若手メンバーにうまく任せる方法を知っています。"
-                  },
-                  {
-                        "ctx": "国際会議",
-                        "cloze": "Over 400 _____ from thirty countries gathered for the climate summit.",
-                        "ja": "30か国から400名以上の代表者が気候サミットに集結しました。"
-                  }
-            ],
-            "etymology": "de-（離れて）＋leg（派遣する）。自分の代わりに人を送って任せるイメージ。",
-            "confusable": "動詞は /ˈdelɪɡeɪt/、名詞（代表者）は /ˈdelɪɡət/ と発音が変わる。",
-            "confusablePair": {
-                  "pairWord": "delicate",
-                  "pairMeaning": "繊細な・壊れやすい",
-                  "diff": "delegate＝業務を委任する・代表者 / delicate＝扱いが繊細な・精巧な"
-            }
-      },
-      {
-            "id": "tsl-046",
-            "word": "prototype",
-            "pos": "名詞",
-            "phonetic": "/ˈproʊtətaɪp/",
-            "tag": "設備・保守",
-            "meaning": "試作品・原型・プロトタイプ",
-            "cloze": "The R&D lab tested a working _____ of the solid-state battery last week.",
-            "clozeJa": "研究開発室は先週、全固体電池の動作試作品をテストしました。",
-            "contexts": [
-                  {
-                        "ctx": "研究開発",
-                        "cloze": "The R&D lab tested a working _____ of the solid-state battery last week.",
-                        "ja": "研究開発室は先週、全固体電池の動作試作品をテストしました。"
-                  },
-                  {
-                        "ctx": "アプリ開発",
-                        "cloze": "Before writing the final code, designers shared an interactive _____ with users.",
-                        "ja": "最終コードを書く前に、デザイナーは動く試作版をユーザーに共有しました。"
-                  }
-            ],
-            "etymology": "proto-（最初の）＋type（型）。量産前の最初のモデル。",
-            "confusable": "develop a prototype（試作品を開発する）がテクノロジー系Part 7の定番。",
-            "confusablePair": {
-                  "pairWord": "stereotype",
-                  "pairMeaning": "固定観念・ステレオタイプ",
-                  "diff": "prototype＝新製品の試作品 / stereotype＝人や集団に対する固定観念"
-            }
-      },
-      {
-            "id": "tsl-047",
-            "word": "preliminary",
-            "pos": "形容詞",
-            "phonetic": "/prɪˈlɪmɪneri/",
-            "tag": "会議・企画",
-            "meaning": "予備の・暫定的な・初期段階の",
-            "cloze": "The _____ test results suggest that the new coating resists corrosion well.",
-            "clozeJa": "予備試験の結果は、新しいコーティングが腐食に強いことを示唆しています。",
-            "contexts": [
-                  {
-                        "ctx": "実験・分析",
-                        "cloze": "The _____ test results suggest that the new coating resists corrosion well.",
-                        "ja": "予備試験の結果は、新しいコーティングが腐食に強いことを示唆しています。"
-                  },
-                  {
-                        "ctx": "企画会議",
-                        "cloze": "We will share a _____ budget estimate before the final proposal is due.",
-                        "ja": "最終提案書の締切前に、暫定的な予算見積もりを共有します。"
-                  }
-            ],
-            "etymology": "pre-（前に）＋limin（敷居）。本番の敷居をまたぐ前の段階。",
-            "confusable": "initial / tentative と言い換え問題で頻出。",
-            "confusablePair": {
-                  "pairWord": "primary",
-                  "pairMeaning": "主要な・第一の",
-                  "diff": "preliminary＝本番前の予備・暫定的な / primary＝最も重要な・主要な"
-            }
-      },
-      {
-            "id": "tsl-048",
-            "word": "adjacent",
-            "pos": "形容詞",
-            "phonetic": "/əˈdʒeɪsənt/",
-            "tag": "設備・保守",
-            "meaning": "隣接した・すぐ隣の",
-            "cloze": "Visitor parking is located in the covered garage _____ to the main lobby.",
-            "clozeJa": "来客用駐車場はメインロビーに隣接する屋根付きガレージにあります。",
-            "contexts": [
-                  {
-                        "ctx": "施設案内",
-                        "cloze": "Visitor parking is located in the covered garage _____ to the main lobby.",
-                        "ja": "来客用駐車場はメインロビーに隣接する屋根付きガレージにあります。"
-                  },
-                  {
-                        "ctx": "大学キャンパス",
-                        "cloze": "The chemistry auditorium is directly _____ to the engineering building.",
-                        "ja": "化学講義棟は工学部棟のすぐ隣にあります。"
-                  }
-            ],
-            "etymology": "ad-（〜のそばに）＋jac（横たわる）。すぐ横に並んでいるイメージ。",
-            "confusable": "adjacent to 〜（〜に隣接して）。next to との言い換えがPart 3/4/7で頻出。",
-            "confusablePair": {
-                  "pairWord": "adequate",
-                  "pairMeaning": "十分な・適切な",
-                  "diff": "adjacent (to)＝すぐ隣に隣接した / adequate＝必要を満たす十分な"
-            }
-      },
-      {
-            "id": "tsl-049",
-            "word": "expedite",
-            "pos": "動詞",
-            "phonetic": "/ˈekspədaɪt/",
-            "tag": "購買・発送",
-            "meaning": "（手続き・発送を）迅速化する・早める",
-            "cloze": "Please fill out the online customs form to _____ delivery of your package.",
-            "clozeJa": "お荷物の配送を早めるため、オンライン税関フォームをご記入ください。",
-            "contexts": [
-                  {
-                        "ctx": "国際配送",
-                        "cloze": "Please fill out the online customs form to _____ delivery of your package.",
-                        "ja": "お荷物の配送を早めるため、オンライン税関フォームをご記入ください。"
-                  },
-                  {
-                        "ctx": "承認フロー",
-                        "cloze": "Digital signatures helped the legal team _____ contract approvals.",
-                        "ja": "電子署名のおかげで法務チームは契約承認を迅速化できました。"
-                  }
-            ],
-            "etymology": "ex-（外へ）＋ped（足）。足かせを外して素早く進めるイメージ。",
-            "confusable": "expedited shipping（お急ぎ便・速達配送）は通販メールの定番語。",
-            "confusablePair": {
-                  "pairWord": "expenditure",
-                  "pairMeaning": "支出・経費",
-                  "diff": "expedite＝処理を早める・迅速化する / expenditure＝お金の支出・出費"
-            }
-      },
-      {
-            "id": "tsl-050",
-            "word": "discontinue",
-            "pos": "動詞",
-            "phonetic": "/ˌdɪskənˈtɪnjuː/",
-            "tag": "購買・発送",
-            "meaning": "（製造・販売を）中止する・廃番にする",
-            "cloze": "Because sales declined, the company decided to _____ its entry-level printer.",
-            "clozeJa": "売上が減少したため、同社は入門機プリンターの製造を中止することに決めました。",
-            "contexts": [
-                  {
-                        "ctx": "製品案内",
-                        "cloze": "Because sales declined, the company decided to _____ its entry-level printer.",
-                        "ja": "売上が減少したため、同社は入門機プリンターの製造を中止することに決めました。"
-                  },
-                  {
-                        "ctx": "サービス終了",
-                        "cloze": "We will _____ free weekend shuttle service starting next month.",
-                        "ja": "来月から週末の無料シャトル運行を終了いたします。"
-                  }
-            ],
-            "etymology": "dis-（否定）＋continue（続ける）。継続をやめること。",
-            "confusable": "discontinued model（生産終了モデル）。stop making と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "discount",
-                  "pairMeaning": "割引（する）",
-                  "diff": "discontinue＝製造や提供を打ち切る / discount＝価格を割り引く"
-            }
-      },
-      {
-            "id": "tsl-051",
-            "word": "tentative",
-            "pos": "形容詞",
-            "phonetic": "/ˈtentətɪv/",
-            "tag": "会議・企画",
-            "meaning": "仮の・暫定的な",
-            "cloze": "We have set a _____ date of October 14 for the autumn product showcase.",
-            "clozeJa": "秋の新製品発表会の仮日程を10月14日に設定しました。",
-            "contexts": [
-                  {
-                        "ctx": "日程調整",
-                        "cloze": "We have set a _____ date of October 14 for the autumn product showcase.",
-                        "ja": "秋の新製品発表会の仮日程を10月14日に設定しました。"
-                  },
-                  {
-                        "ctx": "契約交渉",
-                        "cloze": "Both unions reached a _____ agreement pending a final member vote.",
-                        "ja": "双方の組合は最終的な組合員投票を条件に暫定合意に達しました。"
-                  }
-            ],
-            "etymology": "tent（試す・触れる）＋-ive。とりあえず試みに置いてみるイメージ。",
-            "confusable": "tentative schedule（暫定スケジュール）。subject to change（変更の可能性あり）と共起。",
-            "confusablePair": {
-                  "pairWord": "attentive",
-                  "pairMeaning": "注意深い・気配りのある",
-                  "diff": "tentative＝まだ確定していない仮の / attentive＝よく注意を払っている"
-            }
-      },
-      {
-            "id": "tsl-052",
-            "word": "commute",
-            "pos": "動詞/名詞",
-            "phonetic": "/kəˈmjuːt/",
-            "tag": "出張・予約",
-            "meaning": "通勤・通学する／通勤時間・道のり",
-            "cloze": "Remote work has saved employees an average of 90 minutes on their daily _____.",
-            "clozeJa": "リモートワークにより、社員は毎日の通勤時間を平均90分節約できました。",
-            "contexts": [
-                  {
-                        "ctx": "働き方",
-                        "cloze": "Remote work has saved employees an average of 90 minutes on their daily _____.",
-                        "ja": "リモートワークにより、社員は毎日の通勤時間を平均90分節約できました。"
-                  },
-                  {
-                        "ctx": "日常・通学",
-                        "cloze": "Many university students _____ to campus by train from neighboring wards.",
-                        "ja": "多くの大学生が近隣の区から電車でキャンパスへ通学しています。"
-                  }
-            ],
-            "etymology": "com-（共に）＋mut（交換する）。自宅と職場を行き来するイメージ。",
-            "confusable": "commuter（通勤客）、commuter pass（定期券）。",
-            "confusablePair": {
-                  "pairWord": "community",
-                  "pairMeaning": "地域社会・コミュニティ",
-                  "diff": "commute＝職場や学校への往復通勤 / community＝地域社会や共通の仲間"
-            }
-      },
-      {
-            "id": "tsl-053",
-            "word": "audit",
-            "pos": "名詞/動詞",
-            "phonetic": "/ˈɔːdɪt/",
-            "tag": "財務・契約",
-            "meaning": "会計監査・検査（する）",
-            "cloze": "An independent firm conducts an annual financial _____ every March.",
-            "clozeJa": "独立系の監査法人が毎年3月に年次会計監査を実施します。",
-            "contexts": [
-                  {
-                        "ctx": "経理・法務",
-                        "cloze": "An independent firm conducts an annual financial _____ every March.",
-                        "ja": "独立系の監査法人が毎年3月に年次会計監査を実施します。"
-                  },
-                  {
-                        "ctx": "セキュリティ",
-                        "cloze": "The cybersecurity team will _____ all cloud storage permissions next week.",
-                        "ja": "セキュリティチームは来週、全クラウドストレージの権限を監査します。"
-                  }
-            ],
-            "etymology": "ラテン語 audire（聞く）。かつて会計報告を口頭で「聞き取って」検査したことに由来。",
-            "confusable": "auditor（監査役）、internal audit（内部監査）。",
-            "confusablePair": {
-                  "pairWord": "audience",
-                  "pairMeaning": "聴衆・観客",
-                  "diff": "audit＝会計や安全の厳格な監査 / audience＝講演や公演を聞く観客"
-            }
-      },
-      {
-            "id": "tsl-054",
-            "word": "consolidate",
-            "pos": "動詞",
-            "phonetic": "/kənˈsɑːlɪdeɪt/",
-            "tag": "財務・契約",
-            "meaning": "統合する・強化する・ひとまとめにする",
-            "cloze": "The firm plans to _____ three regional warehouses into one central hub.",
-            "clozeJa": "同社は3つの地域倉庫を1つの中央ハブに統合する計画です。",
-            "contexts": [
-                  {
-                        "ctx": "物流再編",
-                        "cloze": "The firm plans to _____ three regional warehouses into one central hub.",
-                        "ja": "同社は3つの地域倉庫を1つの中央ハブに統合する計画です。"
-                  },
-                  {
-                        "ctx": "IT・データ",
-                        "cloze": "Let's _____ all project notes into a single shared document before the meeting.",
-                        "ja": "会議の前にすべてのプロジェクトメモを1つの共有ドキュメントに統合しましょう。"
-                  }
-            ],
-            "etymology": "con-（一緒に）＋solid（固い）。バラバラなものを1つに固めるイメージ。",
-            "confusable": "combine / merge と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "consult",
-                  "pairMeaning": "相談する・参照する",
-                  "diff": "consolidate＝複数の拠点やデータを統合する / consult＝専門家に相談する"
-            }
-      },
-      {
-            "id": "tsl-055",
-            "word": "fluctuate",
-            "pos": "動詞",
-            "phonetic": "/ˈflʌktʃueɪt/",
-            "tag": "財務・契約",
-            "meaning": "（価格・数値が）変動する・上下する",
-            "cloze": "Raw material prices tend to _____ sharply depending on global demand.",
-            "clozeJa": "原材料価格は世界的な需要に応じて大きく変動する傾向があります。",
-            "contexts": [
-                  {
-                        "ctx": "経済・調達",
-                        "cloze": "Raw material prices tend to _____ sharply depending on global demand.",
-                        "ja": "原材料価格は世界的な需要に応じて大きく変動する傾向があります。"
-                  },
-                  {
-                        "ctx": "実験・物理",
-                        "cloze": "Keep the lab door closed so room temperature does not _____ during measurements.",
-                        "ja": "測定中に室温が変動しないよう、実験室のドアを閉めておいてください。"
-                  }
-            ],
-            "etymology": "ラテン語 fluctus（波）。波のように上がったり下がったりするイメージ。",
-            "confusable": "fluctuation（変動）。Part 4のグラフ問題で「上下している」描写に頻出。",
-            "confusablePair": {
-                  "pairWord": "evaluate",
-                  "pairMeaning": "評価する・査定する",
-                  "diff": "fluctuate＝数値が波のように上下する / evaluate＝価値や性能を評価する"
-            }
-      },
-      {
-            "id": "tsl-056",
-            "word": "incentive",
-            "pos": "名詞",
-            "phonetic": "/ɪnˈsentɪv/",
-            "tag": "人事・採用",
-            "meaning": "動機付け・報奨金・インセンティブ",
-            "cloze": "The company introduced a cash _____ to reward teams that cut energy waste.",
-            "clozeJa": "会社はエネルギーの無駄を削減したチームに報いる報奨金制度を導入しました。",
-            "contexts": [
-                  {
-                        "ctx": "人事評価",
-                        "cloze": "The company introduced a cash _____ to reward teams that cut energy waste.",
-                        "ja": "会社はエネルギーの無駄を削減したチームに報いる報奨金制度を導入しました。"
-                  },
-                  {
-                        "ctx": "販促",
-                        "cloze": "Free shipping serves as a strong _____ for first-time online buyers.",
-                        "ja": "送料無料は初めてのオンライン購入者にとって強力な購入動機になります。"
-                  }
-            ],
-            "etymology": "in-（中へ）＋cant（歌う＝chant）。音頭をとってやる気をかき立てるイメージ。",
-            "confusable": "financial incentive（金銭的インセンティブ）、tax incentive（税制優遇）。",
-            "confusablePair": {
-                  "pairWord": "initiative",
-                  "pairMeaning": "新しい取り組み・主導権",
-                  "diff": "incentive＝やる気を引き出す報酬・動機 / initiative＝自ら始める新施策・計画"
-            }
-      },
-      {
-            "id": "tsl-057",
-            "word": "inventory",
-            "pos": "名詞",
-            "phonetic": "/ˈɪnvəntɔːri/",
-            "tag": "購買・発送",
-            "meaning": "在庫・棚卸し・備品目録",
-            "cloze": "The retail store closes at 6 P.M. on Sunday to conduct its monthly _____.",
-            "clozeJa": "その小売店は月次の棚卸しを行うため日曜は午後6時に閉店します。",
-            "contexts": [
-                  {
-                        "ctx": "店舗運営",
-                        "cloze": "The retail store closes at 6 P.M. on Sunday to conduct its monthly _____.",
-                        "ja": "その小売店は月次の棚卸しを行うため日曜は午後6時に閉店します。"
-                  },
-                  {
-                        "ctx": "倉庫管理",
-                        "cloze": "Barcode scanners help staff track warehouse _____ in real time.",
-                        "ja": "バーコードスキャナーによりスタッフは倉庫在庫をリアルタイムで追跡できます。"
-                  }
-            ],
-            "etymology": "in-（中へ）＋vent（来る＝発見する）。倉庫の中にある物を数え上げるリスト。",
-            "confusable": "take inventory（棚卸しをする）、in stock と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "invention",
-                  "pairMeaning": "発明・発明品",
-                  "diff": "inventory＝倉庫や店舗の在庫・棚卸し / invention＝新しく生み出した発明品"
-            }
-      },
-      {
-            "id": "tsl-058",
-            "word": "lease",
-            "pos": "名詞/動詞",
-            "phonetic": "/liːs/",
-            "tag": "財務・契約",
-            "meaning": "賃貸借契約（する）・リースする",
-            "cloze": "Our startup signed a three-year _____ for office space near Tokyo Station.",
-            "clozeJa": "当社のスタートアップは東京駅近くのオフィススペースの3年賃貸契約を結びました。",
-            "contexts": [
-                  {
-                        "ctx": "不動産",
-                        "cloze": "Our startup signed a three-year _____ for office space near Tokyo Station.",
-                        "ja": "当社のスタートアップは東京駅近くのオフィススペースの3年賃貸契約を結びました。"
-                  },
-                  {
-                        "ctx": "備品調達",
-                        "cloze": "Rather than buying copiers outright, many offices prefer to _____ them.",
-                        "ja": "コピー機を買い取るより、リース契約を選ぶオフィスが多くあります。"
-                  }
-            ],
-            "etymology": "フランス語 laisser（任せる・貸す）由来。",
-            "confusable": "renew a lease（賃貸契約を更新する）、lease agreement（賃貸契約書）。",
-            "confusablePair": {
-                  "pairWord": "release",
-                  "pairMeaning": "発売する・解放する",
-                  "diff": "lease＝不動産や機器を借りる・貸す契約 / release＝新製品を発売・公開する"
-            }
-      },
-      {
-            "id": "tsl-059",
-            "word": "negotiate",
-            "pos": "動詞",
-            "phonetic": "/nɪˈɡoʊʃieɪt/",
-            "tag": "財務・契約",
-            "meaning": "交渉する・折衝する",
-            "cloze": "Purchasing managers will _____ lower bulk pricing with our main supplier.",
-            "clozeJa": "購買マネージャーは主要仕入先と大口割引価格を交渉します。",
-            "contexts": [
-                  {
-                        "ctx": "購買交渉",
-                        "cloze": "Purchasing managers will _____ lower bulk pricing with our main supplier.",
-                        "ja": "購買マネージャーは主要仕入先と大口割引価格を交渉します。"
-                  },
-                  {
-                        "ctx": "契約更新",
-                        "cloze": "Both companies spent two weeks trying to _____ the licensing terms.",
-                        "ja": "両社はライセンス条件の交渉に2週間を費やしました。"
-                  }
-            ],
-            "etymology": "neg-（ない）＋otium（暇）。暇がなく忙しく商談するイメージ。",
-            "confusable": "negotiation（交渉）、negotiable（交渉可能な）。",
-            "confusablePair": {
-                  "pairWord": "navigate",
-                  "pairMeaning": "進路を取る・操作する",
-                  "diff": "negotiate＝条件を話し合って交渉する / navigate＝地図や画面を案内・操作する"
-            }
-      },
-      {
-            "id": "tsl-060",
-            "word": "outsource",
-            "pos": "動詞",
-            "phonetic": "/ˈaʊtsɔːrs/",
-            "tag": "財務・契約",
-            "meaning": "外部委託する・アウトソーシングする",
-            "cloze": "To focus on core research, the firm chose to _____ payroll processing.",
-            "clozeJa": "中核研究に集中するため、同社は給与計算業務を外部委託することを選びました。",
-            "contexts": [
-                  {
-                        "ctx": "経営戦略",
-                        "cloze": "To focus on core research, the firm chose to _____ payroll processing.",
-                        "ja": "中核研究に集中するため、同社は給与計算業務を外部委託することを選びました。"
-                  },
-                  {
-                        "ctx": "IT開発",
-                        "cloze": "Small retailers often _____ website maintenance to specialized agencies.",
-                        "ja": "小規模小売店はWebサイトの保守を専門会社に外注することがよくあります。"
-                  }
-            ],
-            "etymology": "out（外）＋source（供給源）。社外の専門業者から調達する。",
-            "confusable": "contract out と言い換え。対義語は in-house（社内の）。",
-            "confusablePair": {
-                  "pairWord": "outcome",
-                  "pairMeaning": "結果・成果",
-                  "diff": "outsource＝業務を社外へ委託する / outcome＝取り組みや実験の最終結果"
-            }
-      },
-      {
-            "id": "tsl-061",
-            "word": "patron",
-            "pos": "名詞",
-            "phonetic": "/ˈpeɪtrən/",
-            "tag": "出張・予約",
-            "meaning": "（店・図書館・劇場の）常連客・利用者・後援者",
-            "cloze": "Library _____ may borrow up to ten books for a three-week period.",
-            "clozeJa": "図書館の利用者は3週間の期限で最大10冊まで本を借りることができます。",
-            "contexts": [
-                  {
-                        "ctx": "公共施設",
-                        "cloze": "Library _____ may borrow up to ten books for a three-week period.",
-                        "ja": "図書館の利用者は3週間の期限で最大10冊まで本を借りることができます。"
-                  },
-                  {
-                        "ctx": "飲食店",
-                        "cloze": "The café thanked loyal _____ for their support during the street construction.",
-                        "ja": "カフェは道路工事中も支えてくれた常連客に感謝を伝えました。"
-                  }
-            ],
-            "etymology": "ラテン語 pater（父）。保護者・ひいきにして支えてくれるお客さん。",
-            "confusable": "customer / visitor / guest の言い換えとしてPart 4/7で超頻出！",
-            "confusablePair": {
-                  "pairWord": "pattern",
-                  "pairMeaning": "模様・傾向・パターン",
-                  "diff": "patron＝店や施設の利用者・常連客 / pattern＝模様や規則的なパターン"
-            }
-      },
-      {
-            "id": "tsl-062",
-            "word": "premises",
-            "pos": "名詞（複数形）",
-            "phonetic": "/ˈpremɪsɪz/",
-            "tag": "設備・保守",
-            "meaning": "（建物を含む）敷地・構内",
-            "cloze": "Smoking is strictly prohibited anywhere on company _____.",
-            "clozeJa": "会社の敷地内では全面的に喫煙が禁止されています。",
-            "contexts": [
-                  {
-                        "ctx": "社内規則",
-                        "cloze": "Smoking is strictly prohibited anywhere on company _____.",
-                        "ja": "会社の敷地内では全面的に喫煙が禁止されています。"
-                  },
-                  {
-                        "ctx": "店舗移転",
-                        "cloze": "The bakery recently moved to larger _____ on Main Street.",
-                        "ja": "そのパン屋は最近メインストリートのより広い店舗敷地へ移転しました。"
-                  }
-            ],
-            "etymology": "pre-（前に）＋mis（送る）。契約書の前文に記された対象不動産が語源。",
-            "confusable": "on the premises（敷地内で）は必ず複数形 premises！単数 premise は「前提」。",
-            "confusablePair": {
-                  "pairWord": "premise",
-                  "pairMeaning": "前提・根拠（単数）",
-                  "diff": "premises (複数)＝建物や会社の敷地 / premise (単数)＝議論の前提"
-            }
-      },
-      {
-            "id": "tsl-063",
-            "word": "prohibit",
-            "pos": "動詞",
-            "phonetic": "/proʊˈhɪbɪt/",
-            "tag": "法務・品質",
-            "meaning": "（規則・法律で）禁止する",
-            "cloze": "Museum guidelines _____ visitors from using flash photography in the gallery.",
-            "clozeJa": "美術館の規則により、展示室内でのフラッシュ撮影は禁止されています。",
-            "contexts": [
-                  {
-                        "ctx": "施設案内",
-                        "cloze": "Museum guidelines _____ visitors from using flash photography in the gallery.",
-                        "ja": "美術館の規則により、展示室内でのフラッシュ撮影は禁止されています。"
-                  },
-                  {
-                        "ctx": "セキュリティ",
-                        "cloze": "Building policy strictly _____ unauthorized guests from entering the server room.",
-                        "ja": "ビル規定により、無許可の来訪者がサーバールームに入ることは厳禁です。"
-                  }
-            ],
-            "etymology": "pro-（前に）＋hibit（持つ）。前に手をかざして止めるイメージ。",
-            "confusable": "prohibit A from -ing（Aが〜するのを禁じる）の語法がPart 5頻出。",
-            "confusablePair": {
-                  "pairWord": "exhibit",
-                  "pairMeaning": "展示する・示す",
-                  "diff": "prohibit＝規則で禁止する / exhibit＝展示会などで公開・展示する"
-            }
-      },
-      {
-            "id": "tsl-064",
-            "word": "quote",
-            "pos": "名詞/動詞",
-            "phonetic": "/kwoʊt/",
-            "tag": "財務・契約",
-            "meaning": "見積額・見積書／引用する",
-            "cloze": "Before approving the repair, please obtain a written _____ from two contractors.",
-            "clozeJa": "修理を承認する前に、2社の業者から書面の見積書を取り寄せてください。",
-            "contexts": [
-                  {
-                        "ctx": "発注・見積",
-                        "cloze": "Before approving the repair, please obtain a written _____ from two contractors.",
-                        "ja": "修理を承認する前に、2社の業者から書面の見積書を取り寄せてください。"
-                  },
-                  {
-                        "ctx": "記事・論文",
-                        "cloze": "The journalist asked permission to _____ the professor's keynote remarks.",
-                        "ja": "記者は教授の基調講演の発言を引用する許可を求めました。"
-                  }
-            ],
-            "etymology": "ラテン語 quot（いくつ）。金額を「いくら」と提示することから見積もりへ。",
-            "confusable": "price quote / quotation（見積書）は estimate と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "quota",
-                  "pairMeaning": "割り当て・ノルマ",
-                  "diff": "quote＝見積もり額・引用 / quota＝営業ノルマや輸入割当枠"
-            }
-      },
-      {
-            "id": "tsl-065",
-            "word": "redeem",
-            "pos": "動詞",
-            "phonetic": "/rɪˈdiːm/",
-            "tag": "購買・発送",
-            "meaning": "（クーポン・ポイントを）引き換える・使用する",
-            "cloze": "Members can _____ reward points for flight upgrades or hotel stays.",
-            "clozeJa": "会員はリワードポイントをフライトのアップグレードやホテル宿泊と引き換えられます。",
-            "contexts": [
-                  {
-                        "ctx": "ポイント特典",
-                        "cloze": "Members can _____ reward points for flight upgrades or hotel stays.",
-                        "ja": "会員はリワードポイントをフライトのアップグレードやホテル宿泊と引き換えられます。"
-                  },
-                  {
-                        "ctx": "クーポン",
-                        "cloze": "Present this coupon at checkout to _____ your 15 percent discount.",
-                        "ja": "15%割引を利用するにはレジでこのクーポンをご提示ください。"
-                  }
-            ],
-            "etymology": "red-（戻す）＋em（買う）。券を差し出して本来の価値を買い戻すイメージ。",
-            "confusable": "redeem a coupon / voucher（クーポンを使う）はPart 7広告の鉄板表現。",
-            "confusablePair": {
-                  "pairWord": "resume",
-                  "pairMeaning": "再開する／履歴書",
-                  "diff": "redeem＝クーポンやポイントを引き換える / resume＝中断した作業を再開する"
-            }
-      },
-      {
-            "id": "tsl-066",
-            "word": "relocate",
-            "pos": "動詞",
-            "phonetic": "/ˌriːloʊˈkeɪt/",
-            "tag": "設備・保守",
-            "meaning": "移転する・引っ越す・転勤する",
-            "cloze": "The design studio will _____ its headquarters to Yokohama next spring.",
-            "clozeJa": "そのデザインスタジオは来春、本社を横浜へ移転します。",
-            "contexts": [
-                  {
-                        "ctx": "本社移転",
-                        "cloze": "The design studio will _____ its headquarters to Yokohama next spring.",
-                        "ja": "そのデザインスタジオは来春、本社を横浜へ移転します。"
-                  },
-                  {
-                        "ctx": "人事異動",
-                        "cloze": "Candidates must be willing to _____ to Singapore for a two-year assignment.",
-                        "ja": "応募者は2年間の赴任のためシンガポールへ転居できることが条件です。"
-                  }
-            ],
-            "etymology": "re-（再び）＋locate（場所を定める）。別の場所へ移し替える。",
-            "confusable": "move to と言い換え。名詞形は relocation（移転・転勤）。",
-            "confusablePair": {
-                  "pairWord": "allocate",
-                  "pairMeaning": "（予算・資源を）割り当てる",
-                  "diff": "relocate＝オフィスや住まいを移転する / allocate＝予算や時間を配分する"
-            }
-      },
-      {
-            "id": "tsl-067",
-            "word": "renew",
-            "pos": "動詞",
-            "phonetic": "/rɪˈnjuː/",
-            "tag": "財務・契約",
-            "meaning": "（契約・購読・会員資格を）更新する",
-            "cloze": "Your annual magazine subscription will automatically _____ unless canceled.",
-            "clozeJa": "雑誌の年間購読は、解約されない限り自動的に更新されます。",
-            "contexts": [
-                  {
-                        "ctx": "サブスク",
-                        "cloze": "Your annual magazine subscription will automatically _____ unless canceled.",
-                        "ja": "雑誌の年間購読は、解約されない限り自動的に更新されます。"
-                  },
-                  {
-                        "ctx": "契約更新",
-                        "cloze": "We are pleased to _____ our partnership with BlueWave Logistics for another year.",
-                        "ja": "ブルーウェーブ物流との提携をさらに1年間更新できることを嬉しく思います。"
-                  }
-            ],
-            "etymology": "re-（再び）＋new（新しい）。期限が来るものを新しく延長する。",
-            "confusable": "renewal（更新）、renewable energy（再生可能エネルギー）。",
-            "confusablePair": {
-                  "pairWord": "review",
-                  "pairMeaning": "見直す・精査する",
-                  "diff": "renew＝契約や定期購読を更新する / review＝書類や内容を見直す"
-            }
-      },
-      {
-            "id": "tsl-068",
-            "word": "retail",
-            "pos": "名詞/形容詞",
-            "phonetic": "/ˈriːteɪl/",
-            "tag": "購買・発送",
-            "meaning": "小売り（の）",
-            "cloze": "The brand plans to open five new _____ outlets across western Japan.",
-            "clozeJa": "そのブランドは西日本各地に5つの新しい小売店舗をオープンする予定です。",
-            "contexts": [
-                  {
-                        "ctx": "店舗展開",
-                        "cloze": "The brand plans to open five new _____ outlets across western Japan.",
-                        "ja": "そのブランドは西日本各地に5つの新しい小売店舗をオープンする予定です。"
-                  },
-                  {
-                        "ctx": "価格設定",
-                        "cloze": "The suggested _____ price for the wireless earbuds is $129.",
-                        "ja": "そのワイヤレスイヤホンの希望小売価格は129ドルです。"
-                  }
-            ],
-            "etymology": "フランス語 retailler（小さく切り分ける）。大口を小分けして消費者に売ること。",
-            "confusable": "retailer（小売業者）。対義語は wholesale（卸売り）。",
-            "confusablePair": {
-                  "pairWord": "detail",
-                  "pairMeaning": "詳細・細部",
-                  "diff": "retail＝一般消費者向けの小売り / detail＝細かい情報・詳細"
-            }
-      },
-      {
-            "id": "tsl-069",
-            "word": "revise",
-            "pos": "動詞",
-            "phonetic": "/rɪˈvaɪz/",
-            "tag": "会議・企画",
-            "meaning": "（文書・計画を）修正する・改訂する",
-            "cloze": "Please _____ the user manual to reflect the updated safety instructions.",
-            "clozeJa": "更新された安全手順を反映させるため、取扱説明書を改訂してください。",
-            "contexts": [
-                  {
-                        "ctx": "マニュアル",
-                        "cloze": "Please _____ the user manual to reflect the updated safety instructions.",
-                        "ja": "更新された安全手順を反映させるため、取扱説明書を改訂してください。"
-                  },
-                  {
-                        "ctx": "レポート",
-                        "cloze": "After getting feedback from the TA, I had to _____ two sections of my lab report.",
-                        "ja": "TAからフィードバックをもらった後、実験レポートの2セクションを修正しました。"
-                  }
-            ],
-            "etymology": "re-（再び）＋vis（見る）。もう一度見直して手直しするイメージ。",
-            "confusable": "revision（改訂版）、revised edition（改訂版）。modify / update と言い換え。",
-            "confusablePair": {
-                  "pairWord": "advise",
-                  "pairMeaning": "助言する・忠告する",
-                  "diff": "revise＝文章や計画を書き直す・修正する / advise＝人にアドバイスする"
-            }
-      },
-      {
-            "id": "tsl-070",
-            "word": "shipment",
-            "pos": "名詞",
-            "phonetic": "/ˈʃɪpmənt/",
-            "tag": "購買・発送",
-            "meaning": "出荷・発送・発送された荷物",
-            "cloze": "The latest _____ of raw aluminum arrived at the factory ahead of schedule.",
-            "clozeJa": "最新のアルミニウム原料の貨物が予定より早く工場に到着しました。",
-            "contexts": [
-                  {
-                        "ctx": "調達・工場",
-                        "cloze": "The latest _____ of raw aluminum arrived at the factory ahead of schedule.",
-                        "ja": "最新のアルミニウム原料の貨物が予定より早く工場に到着しました。"
-                  },
-                  {
-                        "ctx": "通販通知",
-                        "cloze": "Use the tracking link below to monitor the status of your _____.",
-                        "ja": "下の追跡リンクを使って荷物の配送状況を確認してください。"
-                  }
-            ],
-            "etymology": "ship（船で運ぶ→広く発送する）＋-ment。",
-            "confusable": "shipping fee（送料）vs shipment（発送された荷物そのもの・出荷1回分）。",
-            "confusablePair": {
-                  "pairWord": "shipping",
-                  "pairMeaning": "発送作業・配送（不可算）",
-                  "diff": "shipment＝届く荷物のかたまり（可算） / shipping＝配送プロセスや送料（不可算）"
-            }
-      },
-      {
-            "id": "tsl-071",
-            "word": "specifications",
-            "pos": "名詞（複数形）",
-            "phonetic": "/ˌspesɪfɪˈkeɪʃənz/",
-            "tag": "法務・品質",
-            "meaning": "仕様・スペック・設計要件",
-            "cloze": "Every component was machined to match the client's exact _____.",
-            "clozeJa": "すべての部品は顧客の厳密な仕様に合わせて加工されました。",
-            "contexts": [
-                  {
-                        "ctx": "製造・工学",
-                        "cloze": "Every component was machined to match the client's exact _____.",
-                        "ja": "すべての部品は顧客の厳密な仕様に合わせて加工されました。"
-                  },
-                  {
-                        "ctx": "IT購入",
-                        "cloze": "Compare the technical _____ of both laptops before placing the order.",
-                        "ja": "注文する前に2台のノートPCの技術仕様を比較してください。"
-                  }
-            ],
-            "etymology": "specify（明確に指定する）の名詞複数形。略して specs。",
-            "confusable": "meet specifications（仕様を満たす）は技術・発注系Part 7の頻出フレーズ。",
-            "confusablePair": {
-                  "pairWord": "specialties",
-                  "pairMeaning": "専門分野・名物料理",
-                  "diff": "specifications＝製品の寸法や性能の仕様 / specialties＝得意分野や名物"
-            }
-      },
-      {
-            "id": "tsl-072",
-            "word": "streamline",
-            "pos": "動詞",
-            "phonetic": "/ˈstriːmlaɪn/",
-            "tag": "会議・企画",
-            "meaning": "（業務を）効率化する・合理化する",
-            "cloze": "The new cloud tool helped _____ our monthly expense approval workflow.",
-            "clozeJa": "新しいクラウドツールのおかげで月次の経費承認フローが効率化されました。",
-            "contexts": [
-                  {
-                        "ctx": "業務改善",
-                        "cloze": "The new cloud tool helped _____ our monthly expense approval workflow.",
-                        "ja": "新しいクラウドツールのおかげで月次の経費承認フローが効率化されました。"
-                  },
-                  {
-                        "ctx": "製造ライン",
-                        "cloze": "Engineers redesigned the packaging step to _____ assembly times by 20 percent.",
-                        "ja": "技術者は梱包工程を見直し、組立時間を20%合理化しました。"
-                  }
-            ],
-            "etymology": "stream（流れ）＋line（線）。流線形にして空気抵抗＝ムダをなくすイメージ。",
-            "confusable": "make more efficient / simplify と言い換え問題で頻出。",
-            "confusablePair": {
-                  "pairWord": "outline",
-                  "pairMeaning": "概要を述べる・輪郭",
-                  "diff": "streamline＝無駄を省いて業務を効率化する / outline＝全体の要点をざっくり示す"
-            }
-      },
-      {
-            "id": "tsl-073",
-            "word": "submit",
-            "pos": "動詞",
-            "phonetic": "/səbˈmɪt/",
-            "tag": "人事・採用",
-            "meaning": "（書類・課題を）提出する",
-            "cloze": "All team leads must _____ their quarterly forecasts by Friday at 5 P.M.",
-            "clozeJa": "すべてのチームリーダーは金曜午後5時までに四半期予測を提出しなければなりません。",
-            "contexts": [
-                  {
-                        "ctx": "社内期限",
-                        "cloze": "All team leads must _____ their quarterly forecasts by Friday at 5 P.M.",
-                        "ja": "すべてのチームリーダーは金曜午後5時までに四半期予測を提出しなければなりません。"
-                  },
-                  {
-                        "ctx": "大学課題",
-                        "cloze": "Upload the PDF to the course portal to _____ your physics assignment.",
-                        "ja": "物理の課題を提出するには講義ポータルにPDFをアップロードしてください。"
-                  }
-            ],
-            "etymology": "sub-（下へ）＋mit（送る）。相手の机の下・手元へ差し出すイメージ。",
-            "confusable": "turn in / hand in と言い換え。名詞形は submission（提出・提出物）。",
-            "confusablePair": {
-                  "pairWord": "permit",
-                  "pairMeaning": "許可する／許可証",
-                  "diff": "submit＝書類や課題を提出する / permit＝行為を許可する・通行許可証"
-            }
-      },
-      {
-            "id": "tsl-074",
-            "word": "surplus",
-            "pos": "名詞/形容詞",
-            "phonetic": "/ˈsɜːrplʌs/",
-            "tag": "財務・契約",
-            "meaning": "余剰・黒字・余分の",
-            "cloze": "The warehouse sold its _____ packaging supplies at a steep discount.",
-            "clozeJa": "倉庫は余剰となった梱包資材を大幅割引で販売しました。",
-            "contexts": [
-                  {
-                        "ctx": "在庫処分",
-                        "cloze": "The warehouse sold its _____ packaging supplies at a steep discount.",
-                        "ja": "倉庫は余剰となった梱包資材を大幅割引で販売しました。"
-                  },
-                  {
-                        "ctx": "財政・会計",
-                        "cloze": "Strong export sales created a rare budget _____ this fiscal year.",
-                        "ja": "好調な輸出売上により、今会計年度は珍しい予算黒字が生まれました。"
-                  }
-            ],
-            "etymology": "sur-（超えて＝super）＋plus（より多く）。必要量を超えて余っているイメージ。",
-            "confusable": "対義語は shortage（不足）や deficit（赤字）。",
-            "confusablePair": {
-                  "pairWord": "surface",
-                  "pairMeaning": "表面・水面",
-                  "diff": "surplus＝余剰・黒字 / surface＝物質やテーブルの表面"
-            }
-      },
-      {
-            "id": "tsl-075",
-            "word": "tariff",
-            "pos": "名詞",
-            "phonetic": "/ˈtærɪf/",
-            "tag": "法務・品質",
-            "meaning": "関税・料金表",
-            "cloze": "A new import _____ on steel components raised manufacturing costs.",
-            "clozeJa": "鉄鋼部品に対する新たな輸入関税により製造コストが上昇しました。",
-            "contexts": [
-                  {
-                        "ctx": "貿易ニュース",
-                        "cloze": "A new import _____ on steel components raised manufacturing costs.",
-                        "ja": "鉄鋼部品に対する新たな輸入関税により製造コストが上昇しました。"
-                  },
-                  {
-                        "ctx": "ホテル・料金",
-                        "cloze": "Seasonal room rates are listed in the updated hotel _____.",
-                        "ja": "季節ごとの客室料金は更新されたホテル料金表に記載されています。"
-                  }
-            ],
-            "etymology": "アラビア語 ta'rif（通知・定価表）由来。",
-            "confusable": "customs duty（関税）と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "traffic",
-                  "pairMeaning": "交通量・往来",
-                  "diff": "tariff＝輸入品にかかる関税・料金表 / traffic＝道路の交通量やWebアクセス量"
-            }
-      },
-      {
-            "id": "tsl-076",
-            "word": "transcript",
-            "pos": "名詞",
-            "phonetic": "/ˈtrænskrɪpt/",
-            "tag": "人事・採用",
-            "meaning": "成績証明書・書き起こし記録",
-            "cloze": "Graduate school applicants must attach an official academic _____.",
-            "clozeJa": "大学院の志願者は公式の成績証明書を添付しなければなりません。",
-            "contexts": [
-                  {
-                        "ctx": "進学・採用",
-                        "cloze": "Graduate school applicants must attach an official academic _____.",
-                        "ja": "大学院の志願者は公式の成績証明書を添付しなければなりません。"
-                  },
-                  {
-                        "ctx": "会議・動画",
-                        "cloze": "An AI-generated _____ of the webinar is available for download.",
-                        "ja": "ウェビナーのAI書き起こしテキストがダウンロード可能です。"
-                  }
-            ],
-            "etymology": "trans-（移して）＋script（書く）。記録を書き写したもの。",
-            "confusable": "official transcript（公式成績証明書）は大学・奨学金関連で頻出。",
-            "confusablePair": {
-                  "pairWord": "prescription",
-                  "pairMeaning": "処方箋",
-                  "diff": "transcript＝成績証明書・文字起こし / prescription＝医師が出す薬の処方箋"
-            }
-      },
-      {
-            "id": "tsl-077",
-            "word": "unanimous",
-            "pos": "形容詞",
-            "phonetic": "/juːˈnænɪməs/",
-            "tag": "会議・企画",
-            "meaning": "満場一致の・全員一致の",
-            "cloze": "The board reached a _____ decision to expand into renewable materials.",
-            "clozeJa": "取締役会は再生可能材料分野へ進出することを満場一致で決定しました。",
-            "contexts": [
-                  {
-                        "ctx": "取締役会",
-                        "cloze": "The board reached a _____ decision to expand into renewable materials.",
-                        "ja": "取締役会は再生可能材料分野へ進出することを満場一致で決定しました。"
-                  },
-                  {
-                        "ctx": "審査・受賞",
-                        "cloze": "The judging panel gave _____ praise to the student team's solar car design.",
-                        "ja": "審査員団は学生チームのソーラーカー設計に全員一致で称賛を送りました。"
-                  }
-            ],
-            "etymology": "uni-（1つ）＋anim（心・精神）。全員の心が1つにまとまっているイメージ。",
-            "confusable": "unanimously（満場一致で）。everyone agreed と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "anonymous",
-                  "pairMeaning": "匿名の・名前を伏せた",
-                  "diff": "unanimous＝全員の意見が一致した / anonymous＝名前を明かさない匿名の"
-            }
-      },
-      {
-            "id": "tsl-078",
-            "word": "vacant",
-            "pos": "形容詞",
-            "phonetic": "/ˈveɪkənt/",
-            "tag": "設備・保守",
-            "meaning": "空いている・空席の・欠員の",
-            "cloze": "The third-floor office suite has remained _____ since the previous tenant moved out.",
-            "clozeJa": "3階のオフィス区画は前の入居者が退去して以来、空き室のままです。",
-            "contexts": [
-                  {
-                        "ctx": "不動産",
-                        "cloze": "The third-floor office suite has remained _____ since the previous tenant moved out.",
-                        "ja": "3階のオフィス区画は前の入居者が退去して以来、空き室のままです。"
-                  },
-                  {
-                        "ctx": "採用・欠員",
-                        "cloze": "HR posted an internal notice to fill the _____ project manager position.",
-                        "ja": "人事部は空席となっているプロジェクトマネージャー職を埋める社内公募を出しました。"
-                  }
-            ],
-            "etymology": "vac（空の）＋-ant。vacuum（真空）や vacation（仕事が空く休み）と同じ語源。",
-            "confusable": "vacancy（空き部屋・欠員）。No Vacancy（満室）はホテル表示の定番。",
-            "confusablePair": {
-                  "pairWord": "vacation",
-                  "pairMeaning": "休暇・バケーション",
-                  "diff": "vacant＝部屋やポストが空いている / vacation＝学校や仕事の休暇"
-            }
-      },
-      {
-            "id": "tsl-079",
-            "word": "waive",
-            "pos": "動詞",
-            "phonetic": "/weɪv/",
-            "tag": "財務・契約",
-            "meaning": "（料金・権利を）免除する・放棄する",
-            "cloze": "The gym will _____ the $50 registration fee for members who join in December.",
-            "clozeJa": "そのジムは12月に入会する会員に対して50ドルの登録料を免除します。",
-            "contexts": [
-                  {
-                        "ctx": "キャンペーン",
-                        "cloze": "The gym will _____ the $50 registration fee for members who join in December.",
-                        "ja": "そのジムは12月に入会する会員に対して50ドルの登録料を免除します。"
-                  },
-                  {
-                        "ctx": "銀行・規約",
-                        "cloze": "Because the error was ours, we will gladly _____ the late payment penalty.",
-                        "ja": "当社の手違いでしたので、延滞手数料は喜んで免除いたします。"
-                  }
-            ],
-            "etymology": "古フランス語 gaiver（権利を手放す）。料金請求の権利をそっと手放す＝免除。",
-            "confusable": "waive a fee（手数料を免除する）はPart 7の特典・お詫びメールで超頻出。",
-            "confusablePair": {
-                  "pairWord": "wave",
-                  "pairMeaning": "手を振る・波",
-                  "diff": "waive (ai)＝料金や権利を免除する / wave (a)＝海の波・手を振る"
-            }
-      },
-      {
-            "id": "tsl-080",
-            "word": "warehouse",
-            "pos": "名詞",
-            "phonetic": "/ˈwerhaʊs/",
-            "tag": "購買・発送",
-            "meaning": "倉庫・配送センター",
-            "cloze": "All online orders are packed and dispatched from our Chiba _____.",
-            "clozeJa": "オンライン注文はすべて千葉倉庫から梱包・発送されます。",
-            "contexts": [
-                  {
-                        "ctx": "物流",
-                        "cloze": "All online orders are packed and dispatched from our Chiba _____.",
-                        "ja": "オンライン注文はすべて千葉倉庫から梱包・発送されます。"
-                  },
-                  {
-                        "ctx": "設備拡張",
-                        "cloze": "Installing automated shelves doubled the storage capacity of the _____.",
-                        "ja": "自動棚の導入により、その倉庫の保管容量は2倍になりました。"
-                  }
-            ],
-            "etymology": "ware（製品・商品＝hardware/software）＋house（建物）。商品を保管する家。",
-            "confusable": "storage facility / distribution center と言い換えられやすい。",
-            "confusablePair": {
-                  "pairWord": "workshop",
-                  "pairMeaning": "作業場・研修会",
-                  "diff": "warehouse＝在庫を保管する大型倉庫 / workshop＝修理作業場や体験型の研修会"
-            }
+    const DECK_PACKS = {
+      'ngsl-1': { url: './data/ngsl-1.json', label: 'NGSL Lv1 (1〜560)', count: 560, prefix: 'ngsl', minRank: 1, maxRank: 560 },
+      'ngsl-2': { url: './data/ngsl-2.json', label: 'NGSL Lv2 (561〜1120)', count: 560, prefix: 'ngsl', minRank: 561, maxRank: 1120 },
+      'ngsl-3': { url: './data/ngsl-3.json', label: 'NGSL Lv3 (1121〜1680)', count: 560, prefix: 'ngsl', minRank: 1121, maxRank: 1680 },
+      'ngsl-4': { url: './data/ngsl-4.json', label: 'NGSL Lv4 (1681〜2240)', count: 560, prefix: 'ngsl', minRank: 1681, maxRank: 2240 },
+      'ngsl-5': { url: './data/ngsl-5.json', label: 'NGSL Lv5 (2241〜2809)', count: 569, prefix: 'ngsl', minRank: 2241, maxRank: 2809 },
+      'tsl-1':  { url: './data/tsl-1.json',  label: 'TSL Lv1 (1〜625)', count: 625, prefix: 'tsl', minRank: 1, maxRank: 625 },
+      'tsl-2':  { url: './data/tsl-2.json',  label: 'TSL Lv2 (626〜1265)', count: 640, prefix: 'tsl', minRank: 626, maxRank: 1265 }
+    };
+    const DECK_GROUPS = {
+      'ngsl-all': ['ngsl-1', 'ngsl-2', 'ngsl-3', 'ngsl-4', 'ngsl-5'],
+      'tsl-all':  ['tsl-1', 'tsl-2'],
+      'all':      ['ngsl-1', 'ngsl-2', 'ngsl-3', 'ngsl-4', 'ngsl-5', 'tsl-1', 'tsl-2']
+    };
+    const PACK_CACHE = {};
+    let activeCards = [];
+    let deckLoading = true;
+
+    function hydrateCard(raw) {
+      if (!raw || raw.word) return raw;
+      return {
+        id: raw.id,
+        word: raw.w,
+        pos: raw.p || '語句',
+        meaning: raw.m,
+        rank: raw.r || 0,
+        level: raw.lv || '',
+        tag: raw.t || raw.lv || 'TOEIC',
+        cloze: raw.ex || 'Use _____ in context.',
+        clozeJa: raw.ja || '',
+        def: raw.def || '',
+        phonetic: raw.ph || '',
+        etymology: raw.et || '',
+        confusable: raw.cf || '',
+        confusablePair: raw.cp || null,
+        contexts: raw.cx || null,
+        hintCloze: Boolean(raw.hc),
+        actualForm: raw.af || ''
+      };
+    }
+
+    async function fetchPack(packId) {
+      if (PACK_CACHE[packId]) return PACK_CACHE[packId];
+      const meta = DECK_PACKS[packId];
+      if (!meta) return [];
+      const res = await fetch(meta.url);
+      if (!res.ok) throw new Error('Pack load failed: ' + packId);
+      const raw = await res.json();
+      PACK_CACHE[packId] = raw.map(hydrateCard);
+      return PACK_CACHE[packId];
+    }
+
+    function getPackIdsForDeck(deckId) {
+      if (DECK_PACKS[deckId]) return [deckId];
+      if (DECK_GROUPS[deckId]) return DECK_GROUPS[deckId];
+      return ['ngsl-1'];
+    }
+
+    async function loadDeck(deckId) {
+      const targetId = (DECK_PACKS[deckId] || DECK_GROUPS[deckId]) ? deckId : 'ngsl-1';
+      const packIds = getPackIdsForDeck(targetId);
+      deckLoading = true;
+      try {
+        const lists = await Promise.all(packIds.map(fetchPack));
+        const custom = Array.isArray(state.customCards) ? state.customCards : [];
+        activeCards = lists.flat().concat(custom);
+      } catch (e) {
+        showToast('単語パックの読み込みに失敗しました');
+        activeCards = Array.isArray(state.customCards) ? state.customCards.slice() : [];
+      } finally {
+        deckLoading = false;
       }
-];
+      return activeCards;
+    }
 
     const FSRS_W = [
       0.40255, 1.18385, 3.173, 15.69105,
@@ -3586,10 +1407,10 @@
       return { next: p, label: formatInterval(days) + '後' };
     }
 
-    const STORAGE_KEY = 'toeic_fsrs_pwa_v4';
+    const STORAGE_KEY = 'toeic_fsrs_pwa_v5';
     const IDB_NAME = 'toeic_fsrs_pwa_db';
     const IDB_STORE = 'kv';
-    const IDB_KEY = 'state_v4';
+    const IDB_KEY = 'state_v5';
 
     function idbPut(val) {
       try {
@@ -3611,7 +1432,7 @@
 
     function idbGet(cb) {
       try {
-        if (!('indexedDB' in window)) { cb(null); return; }
+        if (!('indexedDB' in window)) { cb(null, false); return; }
         const req = indexedDB.open(IDB_NAME, 1);
         req.onupgradeneeded = () => {
           const db = req.result;
@@ -3621,13 +1442,19 @@
           try {
             const db = req.result;
             const tx = db.transaction(IDB_STORE, 'readonly');
-            const g = tx.objectStore(IDB_STORE).get(IDB_KEY);
-            g.onsuccess = () => cb(g.result || null);
-            g.onerror = () => cb(null);
-          } catch (e) { cb(null); }
+            const store = tx.objectStore(IDB_STORE);
+            const g5 = store.get(IDB_KEY);
+            g5.onsuccess = () => {
+              if (g5.result) { cb(g5.result, false); return; }
+              const g4 = store.get('state_v4');
+              g4.onsuccess = () => cb(g4.result || null, Boolean(g4.result));
+              g4.onerror = () => cb(null, false);
+            };
+            g5.onerror = () => cb(null, false);
+          } catch (e) { cb(null, false); }
         };
-        req.onerror = () => cb(null);
-      } catch (e) { cb(null); }
+        req.onerror = () => cb(null, false);
+      } catch (e) { cb(null, false); }
     }
     function getTodayKey() {
       const d = new Date();
@@ -3636,32 +1463,10 @@
     function defaultProgress() {
       return { state: 'new', stability: 0, difficulty: 0, reps: 0, lapses: 0, due: 0, lastReview: null };
     }
-    function mergeStarterCards(existingCards) {
-      const starterById = new Map(STARTER_CARDS.map((c) => [c.id, c]));
-      const seenIds = new Set();
-      const merged = [];
-      for (const c of existingCards) {
-        if (!c || !c.id) continue;
-        seenIds.add(c.id);
-        const fresh = starterById.get(c.id);
-        if (fresh) {
-          merged.push(Object.assign({}, fresh, c, {
-            contexts: (Array.isArray(c.contexts) && c.contexts.length > 0) ? c.contexts : fresh.contexts,
-            confusablePair: c.confusablePair || fresh.confusablePair
-          }));
-        } else {
-          merged.push(c);
-        }
-      }
-      for (const sc of STARTER_CARDS) {
-        if (!seenIds.has(sc.id)) merged.push(sc);
-      }
-      return merged;
-    }
 
     function normalizeState(parsed, isLegacy) {
       const base = {
-        cards: STARTER_CARDS.slice(),
+        customCards: [],
         progress: {},
         settings: {
           desiredRetention: 0.90,
@@ -3674,24 +1479,37 @@
           oneHandMode: true,
           autoTts: false,
           firstEasyCapDays: 5,
-          theme: 'dark'
+          theme: 'dark',
+          activeDeck: 'ngsl-1',
+          cardOrder: 'random',
+          showFrontTag: false
         },
         daily: { date: getTodayKey(), reviews: 0, newStudied: 0, extraNewAllowance: 0 },
         updatedAt: 0
       };
       if (!parsed || typeof parsed !== 'object') return base;
-      if (Array.isArray(parsed.cards) && parsed.cards.length > 0) base.cards = mergeStarterCards(parsed.cards);
-      if (parsed.progress && typeof parsed.progress === 'object') base.progress = parsed.progress;
+      if (Array.isArray(parsed.customCards)) {
+        base.customCards = parsed.customCards;
+      } else if (Array.isArray(parsed.cards)) {
+        base.customCards = parsed.cards.filter((c) => c && c.custom);
+      }
+      if (parsed.progress && typeof parsed.progress === 'object') {
+        for (const [id, p] of Object.entries(parsed.progress)) {
+          if (p && (p.reps > 0 || p.state !== 'new' || p.lapses > 0)) {
+            base.progress[id] = p;
+          }
+        }
+      }
       if (parsed.settings) {
         base.settings = Object.assign(base.settings, parsed.settings);
         if (isLegacy) {
-          base.settings.easySec = 5.0;
-          base.settings.hardSec = 12.0;
-          base.settings.wordEasySec = 2.0;
-          base.settings.wordHardSec = 5.0;
-          if (base.settings.dailyNewLimit === 15) base.settings.dailyNewLimit = 20;
+          if (!parsed.settings.activeDeck) base.settings.activeDeck = 'ngsl-1';
+          if (!parsed.settings.cardOrder) base.settings.cardOrder = 'random';
+          if (typeof parsed.settings.showFrontTag !== 'boolean') base.settings.showFrontTag = false;
         }
         if (!['speed', 'word-speed', 'cloze'].includes(base.settings.studyMode)) base.settings.studyMode = 'speed';
+        if (!['random', 'freq'].includes(base.settings.cardOrder)) base.settings.cardOrder = 'random';
+        if (!DECK_PACKS[base.settings.activeDeck] && !DECK_GROUPS[base.settings.activeDeck]) base.settings.activeDeck = 'ngsl-1';
       }
       if (parsed.daily && parsed.daily.date === getTodayKey()) base.daily = Object.assign(base.daily, parsed.daily);
       if (parsed.updatedAt) base.updatedAt = parsed.updatedAt;
@@ -3701,7 +1519,7 @@
     function loadState() {
       try {
         const currentRaw = localStorage.getItem(STORAGE_KEY);
-        const raw = currentRaw || localStorage.getItem('toeic_fsrs_pwa_v3') || localStorage.getItem('toeic_fsrs_pwa_v2') || localStorage.getItem('toeic_fsrs_pwa_v1');
+        const raw = currentRaw || localStorage.getItem('toeic_fsrs_pwa_v4') || localStorage.getItem('toeic_fsrs_pwa_v3') || localStorage.getItem('toeic_fsrs_pwa_v2') || localStorage.getItem('toeic_fsrs_pwa_v1');
         if (!raw) return normalizeState(null, false);
         return normalizeState(JSON.parse(raw), !currentRaw);
       } catch (e) {
@@ -3714,6 +1532,7 @@
     let currentCard = null;
     let isRevealed = false;
     let deckStateFilter = 'all';
+    let deckDisplayLimit = 60;
     let toastTimer = null;
 
     let cardStartMs = 0;
@@ -3723,6 +1542,16 @@
 
     let activeCtxIndex = 0;
     let livePickOffset = 0;
+    const shuffleWeights = new Map();
+    const DEFAULT_PROG = Object.freeze(defaultProgress());
+
+    function getShuffleWeight(id) {
+      if (!shuffleWeights.has(id)) shuffleWeights.set(id, Math.random());
+      return shuffleWeights.get(id);
+    }
+    function resetShuffleWeights() {
+      shuffleWeights.clear();
+    }
 
     function getCardContexts(card) {
       if (card && Array.isArray(card.contexts) && card.contexts.length > 0) return card.contexts;
@@ -3739,9 +1568,11 @@
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       idbPut(state);
     }
-    function getProg(id) {
-      if (!state.progress[id]) state.progress[id] = defaultProgress();
-      return state.progress[id];
+    function peekProg(id) {
+      return state.progress[id] || DEFAULT_PROG;
+    }
+    function setProg(id, nextProg) {
+      state.progress[id] = nextProg;
     }
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -3785,7 +1616,13 @@
     }
 
     function buildChoices(targetCard) {
-      const others = state.cards.filter((c) => c.id !== targetCard.id);
+      const targetWord = String(targetCard.word || '').toLowerCase();
+      const targetMeaning = String(targetCard.meaning || '');
+      const others = activeCards.filter((c) =>
+        c.id !== targetCard.id &&
+        String(c.word || '').toLowerCase() !== targetWord &&
+        String(c.meaning || '') !== targetMeaning
+      );
       const samePos = others.filter((c) => c.pos && targetCard.pos && c.pos.split('/')[0] === targetCard.pos.split('/')[0]);
       const pool = samePos.length >= 3 ? samePos : others;
       const distractors = pool.slice().sort(() => Math.random() - 0.5).slice(0, 3);
@@ -3806,8 +1643,8 @@
     function getQueues() {
       const now = Date.now();
       const learning = [], waitingLearning = [], review = [], fresh = [];
-      for (const c of state.cards) {
-        const p = getProg(c.id);
+      for (const c of activeCards) {
+        const p = peekProg(c.id);
         if (p.state === 'new') fresh.push(c);
         else if (p.state === 'learning' || p.state === 'relearning') {
           if (p.due <= now) learning.push({ c, due: p.due });
@@ -3817,7 +1654,13 @@
       }
       learning.sort((a, b) => a.due - b.due);
       waitingLearning.sort((a, b) => a.due - b.due);
-      review.sort((a, b) => a.due - b.due);
+      if (state.settings.cardOrder === 'random') {
+        review.sort((a, b) => getShuffleWeight(a.c.id) - getShuffleWeight(b.c.id));
+        fresh.sort((a, b) => getShuffleWeight(a.id) - getShuffleWeight(b.id));
+      } else {
+        review.sort((a, b) => a.due - b.due);
+        fresh.sort((a, b) => (a.rank || 99999) - (b.rank || 99999));
+      }
       const cap = Math.max(0, (state.settings.dailyNewLimit + (state.daily.extraNewAllowance || 0)) - (state.daily.newStudied || 0));
       return {
         learning: learning.map((x) => x.c),
@@ -3846,6 +1689,18 @@
       stopCardTimer();
       stopWaitTimer();
       pendingSnapshot = null;
+
+      if (deckLoading) {
+        document.getElementById('study-card-area').classList.remove('hidden');
+        document.getElementById('study-wait-area').classList.add('hidden');
+        document.getElementById('study-done-area').classList.add('hidden');
+        document.getElementById('front-sentence').textContent = '単語パックを読み込み中...';
+        document.getElementById('front-cloze-cue').classList.add('hidden');
+        document.getElementById('speed-quiz-area').classList.add('hidden');
+        document.getElementById('reveal-controls').classList.add('hidden');
+        document.getElementById('card-back').classList.add('hidden');
+        return;
+      }
 
       const q = getQueues();
       const totalLearning = q.learning.length + q.waitingLearning.length;
@@ -3898,12 +1753,14 @@
       waitArea.classList.add('hidden');
       doneArea.classList.add('hidden');
 
-      const prog = getProg(currentCard.id);
+      const prog = peekProg(currentCard.id);
       const mode = state.settings.studyMode;
       const isQuiz = mode === 'speed' || mode === 'word-speed';
       const isWordQuiz = mode === 'word-speed';
 
-      document.getElementById('card-tag').textContent = currentCard.tag || 'TOEIC';
+      const cardTagEl = document.getElementById('card-tag');
+      cardTagEl.textContent = currentCard.tag || currentCard.level || 'TOEIC';
+      cardTagEl.classList.toggle('hidden', !state.settings.showFrontTag);
       const sb = document.getElementById('card-state-badge');
       const map = { new: ['新規', 'badge-new'], learning: ['学習中', 'badge-learn'], relearning: ['再学習', 'badge-learn'], review: ['復習', 'badge-rev'] };
       const st = map[prog.state] || map.new;
@@ -3920,14 +1777,28 @@
       activeCtxIndex = ((prog.reps || 0) + (prog.lapses || 0)) % ctxList.length;
       const curCtx = getActiveContext(currentCard);
 
+      const cueEl = document.getElementById('front-cloze-cue');
       if (isWordQuiz) {
         document.getElementById('front-word-text').textContent = currentCard.word;
         document.getElementById('front-word-phonetic').textContent = ((currentCard.phonetic || '') + '  ' + (currentCard.pos || '')).trim();
+        cueEl.classList.add('hidden');
         if (state.settings.autoTts) speakText(currentCard.word);
       } else {
-        document.getElementById('front-ctx-badge').textContent = '文脈: ' + curCtx.ctx;
-        document.getElementById('front-ctx-count').textContent = '例文 ' + ((activeCtxIndex % ctxList.length) + 1) + '/' + ctxList.length;
+        const frontCtxBadge = document.getElementById('front-ctx-badge');
+        const frontCtxCount = document.getElementById('front-ctx-count');
+        const frontCtxRow = document.querySelector('#card-front-cloze .ctx-row');
+        frontCtxBadge.textContent = '文脈: ' + curCtx.ctx;
+        frontCtxBadge.classList.toggle('hidden', !state.settings.showFrontTag);
+        frontCtxCount.textContent = '例文 ' + ((activeCtxIndex % ctxList.length) + 1) + '/' + ctxList.length;
+        frontCtxCount.classList.toggle('hidden', ctxList.length < 2);
+        if (frontCtxRow) frontCtxRow.classList.toggle('hidden', !state.settings.showFrontTag && ctxList.length < 2);
         document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, currentCard.word, false, mode === 'speed');
+        if (currentCard.hintCloze && currentCard.meaning) {
+          cueEl.textContent = '意味ヒント: ' + currentCard.meaning;
+          cueEl.classList.remove('hidden');
+        } else {
+          cueEl.classList.add('hidden');
+        }
         document.getElementById('front-hint-pos').textContent = mode === 'speed'
           ? '空欄に入る最適な語を4択から選択（Part 5 スピード自動判定）'
           : (state.settings.oneHandMode
@@ -3966,17 +1837,20 @@
     }
 
     function populateBackDetails(isMissed) {
+      document.getElementById('card-tag').classList.remove('hidden');
       const ctxList = getCardContexts(currentCard);
       const curCtx = getActiveContext(currentCard);
+      const fillWord = currentCard.actualForm || currentCard.word;
       document.getElementById('back-word').textContent = currentCard.word;
       document.getElementById('back-pos').textContent = currentCard.pos || '';
       document.getElementById('back-phonetic').textContent = currentCard.phonetic || '';
+      document.getElementById('back-tag-badge').textContent = (currentCard.tag || currentCard.level || 'TOEIC') + (currentCard.rank ? ' #' + currentCard.rank : '');
       document.getElementById('back-meaning').textContent = currentCard.meaning;
       document.getElementById('back-ctx-badge').textContent = '文脈: ' + curCtx.ctx + ' (' + ((activeCtxIndex % ctxList.length) + 1) + '/' + ctxList.length + ')';
       document.getElementById('btn-cycle-context').classList.toggle('hidden', ctxList.length < 2);
-      document.getElementById('back-sentence-en').innerHTML = renderClozeHtml(curCtx.cloze, currentCard.word, true, false);
+      document.getElementById('back-sentence-en').innerHTML = renderClozeHtml(curCtx.cloze, fillWord, true, false);
       document.getElementById('back-sentence-ja').textContent = curCtx.ja || '';
-      document.getElementById('back-etymology').textContent = currentCard.etymology || '文脈とコロケーションで定着させよう。';
+      document.getElementById('back-etymology').textContent = currentCard.etymology || (currentCard.def ? '英語定義: ' + currentCard.def : '文脈とコロケーションで定着させよう。');
       document.getElementById('back-confusable').textContent = currentCard.confusable || 'TOEIC頻出の言い換え表現に注意。';
 
       const pairBox = document.getElementById('confusable-pair-card');
@@ -4037,11 +1911,11 @@
         else rating = 3;
       }
 
-      const prevProg = Object.assign({}, getProg(currentCard.id));
+      const prevProg = Object.assign({}, peekProg(currentCard.id));
       const wasNew = prevProg.state === 'new';
       const scheduled = scheduleCard(prevProg, rating, state.settings.desiredRetention, Date.now(), state.settings.firstEasyCapDays);
 
-      state.progress[currentCard.id] = scheduled.next;
+      setProg(currentCard.id, scheduled.next);
       if (state.daily.date !== getTodayKey()) {
         state.daily = { date: getTodayKey(), reviews: 0, newStudied: 0, extraNewAllowance: 0 };
       }
@@ -4052,9 +1926,10 @@
       pendingSnapshot = { cardId: currentCard.id, prevProg, wasNew, rating, elapsedSec, isCorrect, skipped };
 
       const curCtx = getActiveContext(currentCard);
+      const fillWord = currentCard.actualForm || currentCard.word;
       if (!isWordQuiz) {
-        document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, currentCard.word, true, false);
-        if (state.settings.autoTts) speakText(curCtx.cloze.replace(/_____/g, currentCard.word));
+        document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, fillWord, true, false);
+        if (state.settings.autoTts) speakText(curCtx.cloze.replace(/_____/g, fillWord));
       }
       applyAutoBanner(rating, scheduled.label, elapsedSec, isCorrect, skipped);
       populateBackDetails(!isCorrect);
@@ -4077,9 +1952,10 @@
       if (!currentCard || isRevealed) return;
       isRevealed = true;
       const curCtx = getActiveContext(currentCard);
-      document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, currentCard.word, true, false);
+      const fillWord = currentCard.actualForm || currentCard.word;
+      document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, fillWord, true, false);
       populateBackDetails(false);
-      const prog = getProg(currentCard.id);
+      const prog = peekProg(currentCard.id);
       const now = Date.now();
       for (let r = 1; r <= 4; r++) {
         const lbl = scheduleCard(prog, r, state.settings.desiredRetention, now, state.settings.firstEasyCapDays).label;
@@ -4091,14 +1967,14 @@
       document.getElementById('reveal-controls').classList.add('hidden');
       document.getElementById('onehand-rating-bar').classList.toggle('hidden', !state.settings.oneHandMode);
       document.getElementById('rating-controls').classList.remove('hidden');
-      if (state.settings.autoTts) speakText(curCtx.cloze.replace(/_____/g, currentCard.word));
+      if (state.settings.autoTts) speakText(curCtx.cloze.replace(/_____/g, fillWord));
     }
 
     function rateCurrentCard(rating) {
       if (!currentCard || !isRevealed) return;
-      const prog = getProg(currentCard.id);
+      const prog = peekProg(currentCard.id);
       const wasNew = prog.state === 'new';
-      state.progress[currentCard.id] = scheduleCard(prog, rating, state.settings.desiredRetention, Date.now(), state.settings.firstEasyCapDays).next;
+      setProg(currentCard.id, scheduleCard(prog, rating, state.settings.desiredRetention, Date.now(), state.settings.firstEasyCapDays).next);
       if (state.daily.date !== getTodayKey()) {
         state.daily = { date: getTodayKey(), reviews: 0, newStudied: 0, extraNewAllowance: 0 };
       }
@@ -4108,17 +1984,38 @@
       renderStudyCard();
     }
 
-    function renderDeckList() {
+    async function getDeckListSource() {
+      const lvEl = document.getElementById('deck-level-filter');
+      const lv = lvEl ? lvEl.value : 'active';
+      if (lv === 'active') return activeCards;
+      if (lv === 'custom') return Array.isArray(state.customCards) ? state.customCards : [];
+      const packIds = getPackIdsForDeck(lv);
+      const lists = await Promise.all(packIds.map(fetchPack));
+      const base = lists.flat();
+      return lv === 'all' ? base.concat(state.customCards || []) : base;
+    }
+
+    async function renderDeckList() {
+      const list = document.getElementById('deck-list');
+      const loadMoreBtn = document.getElementById('btn-deck-load-more');
+      let sourceCards = activeCards;
+      try {
+        sourceCards = await getDeckListSource();
+      } catch (e) {
+        showToast('一覧データの読み込みに失敗しました');
+        sourceCards = activeCards;
+      }
+
       const sel = document.getElementById('deck-tag-filter');
       const cur = sel.value;
-      const tags = Array.from(new Set(state.cards.map((c) => c.tag || 'TOEIC')));
+      const tags = Array.from(new Set(sourceCards.map((c) => c.tag || 'TOEIC')));
       sel.innerHTML = '<option value="all">すべての分野</option>' + tags.map((t) => '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>').join('');
       if (tags.includes(cur)) sel.value = cur;
 
       const q = document.getElementById('deck-search').value.trim().toLowerCase();
       const tf = sel.value;
-      const filtered = state.cards.filter((c) => {
-        const p = getProg(c.id);
+      const filtered = sourceCards.filter((c) => {
+        const p = peekProg(c.id);
         if (tf !== 'all' && (c.tag || 'TOEIC') !== tf) return false;
         if (deckStateFilter === 'new' && p.state !== 'new') return false;
         if (deckStateFilter === 'learning' && p.state !== 'learning' && p.state !== 'relearning') return false;
@@ -4127,26 +2024,63 @@
         if (q && !(c.word + ' ' + c.meaning + ' ' + (c.tag || '')).toLowerCase().includes(q)) return false;
         return true;
       });
-      document.getElementById('deck-count-label').textContent = filtered.length + ' / 全' + state.cards.length + '語を表示';
-      const list = document.getElementById('deck-list');
+      const shown = filtered.slice(0, deckDisplayLimit);
+      document.getElementById('deck-count-label').textContent = shown.length + ' / ' + filtered.length + '件（対象 ' + sourceCards.length + '語）';
       if (filtered.length === 0) {
         list.innerHTML = '<div class="card" style="padding:20px;text-align:center;font-size:13px;color:#64748b">該当する単語が見つかりませんでした。</div>';
+        if (loadMoreBtn) loadMoreBtn.classList.add('hidden');
         return;
       }
-      list.innerHTML = filtered.map((c) => {
-        const p = getProg(c.id);
+      list.innerHTML = shown.map((c) => {
+        const p = peekProg(c.id);
         const bc = p.state === 'review' ? 'badge-rev' : (p.state === 'learning' || p.state === 'relearning') ? 'badge-learn' : 'badge-new';
         const bt = p.state === 'review' ? '定着 S:' + p.stability + 'd' : (p.state === 'learning' || p.state === 'relearning') ? '学習中' : '新規';
-        return '<details class="card deck-item"><summary><div style="min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong>' + escapeHtml(c.word) + '</strong><span style="font-size:11px;color:#94a3b8">' + escapeHtml(c.pos || '') + '</span>' + ((p.lapses || 0) >= 4 ? '<span class="badge badge-leech">Leech</span>' : '') + '</div><div style="font-size:13px;color:#475569;margin-top:2px">' + escapeHtml(c.meaning) + '</div></div><span class="badge ' + bc + '">' + bt + '</span></summary><div class="deck-detail"><p>' + renderClozeHtml(c.cloze, c.word, true, false) + '</p><p style="color:#475569">' + escapeHtml(c.clozeJa || '') + '</p>' + (c.etymology ? '<p style="background:#fffbeb;padding:6px 8px;border-radius:8px;color:#92400e"><strong>語源:</strong> ' + escapeHtml(c.etymology) + '</p>' : '') + (c.confusable ? '<p style="background:#eef2ff;padding:6px 8px;border-radius:8px;color:#3730a3"><strong>TOEIC:</strong> ' + escapeHtml(c.confusable) + '</p>' : '') + '<div style="display:flex;justify-content:space-between;padding-top:4px"><button type="button" data-speak="' + escapeHtml(c.word) + '" class="deck-speak-btn" style="color:#4f46e5;font-weight:600;font-size:12px">音声再生</button>' + (c.custom ? '<button type="button" data-delete-id="' + escapeHtml(c.id) + '" class="deck-delete-btn" style="color:#be123c;font-size:12px">削除</button>' : '<span style="font-size:11px;color:#94a3b8">TSLスターター</span>') + '</div></div></details>';
+        const fillWord = c.actualForm || c.word;
+        return '<details class="card deck-item"><summary><div style="min-width:0"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong>' + escapeHtml(c.word) + '</strong><span style="font-size:11px;color:#94a3b8">' + escapeHtml(c.pos || '') + '</span><span style="font-size:10px;color:#94a3b8">' + escapeHtml(c.tag || '') + '</span>' + ((p.lapses || 0) >= 4 ? '<span class="badge badge-leech">Leech</span>' : '') + '</div><div style="font-size:13px;color:#475569;margin-top:2px">' + escapeHtml(c.meaning) + '</div></div><span class="badge ' + bc + '">' + bt + '</span></summary><div class="deck-detail"><p>' + renderClozeHtml(c.cloze, fillWord, true, false) + '</p>' + (c.clozeJa ? '<p style="color:#475569">' + escapeHtml(c.clozeJa) + '</p>' : '') + (c.def && !c.etymology ? '<p style="color:#475569"><strong>定義:</strong> ' + escapeHtml(c.def) + '</p>' : '') + (c.etymology ? '<p style="background:#fffbeb;padding:6px 8px;border-radius:8px;color:#92400e"><strong>語源:</strong> ' + escapeHtml(c.etymology) + '</p>' : '') + (c.confusable ? '<p style="background:#eef2ff;padding:6px 8px;border-radius:8px;color:#3730a3"><strong>TOEIC:</strong> ' + escapeHtml(c.confusable) + '</p>' : '') + '<div style="display:flex;justify-content:space-between;padding-top:4px"><button type="button" data-speak="' + escapeHtml(c.word) + '" class="deck-speak-btn" style="color:#4f46e5;font-weight:600;font-size:12px">音声再生</button>' + (c.custom ? '<button type="button" data-delete-id="' + escapeHtml(c.id) + '" class="deck-delete-btn" style="color:#be123c;font-size:12px">削除</button>' : '<span style="font-size:11px;color:#94a3b8">' + escapeHtml(c.tag || c.level || '内蔵') + (c.rank ? ' #' + c.rank : '') + '</span>') + '</div></div></details>';
       }).join('');
+      if (loadMoreBtn) {
+        const rem = filtered.length - shown.length;
+        loadMoreBtn.classList.toggle('hidden', rem <= 0);
+        if (rem > 0) loadMoreBtn.textContent = 'さらに' + Math.min(60, rem) + '件を表示（残り ' + rem + '件）';
+      }
+    }
+
+    function countPackStats(packId) {
+      const meta = DECK_PACKS[packId];
+      let rev = 0, lrn = 0;
+      if (PACK_CACHE[packId]) {
+        for (const c of PACK_CACHE[packId]) {
+          const p = peekProg(c.id);
+          if (p.state === 'review') rev++;
+          else if (p.state === 'learning' || p.state === 'relearning') lrn++;
+        }
+        return { total: PACK_CACHE[packId].length, rev, lrn };
+      }
+      for (const [id, p] of Object.entries(state.progress)) {
+        if (!p || p.state === 'new') continue;
+        let match = false;
+        if (meta.prefix === 'ngsl' && id.startsWith('ngsl-')) {
+          const r = Number(id.slice(5));
+          if (r >= meta.minRank && r <= meta.maxRank) match = true;
+        } else if (meta.prefix === 'tsl' && id.startsWith('tsl-')) {
+          const n = Number(id.slice(4));
+          const r = n > 1000 ? (n - 1000) : n;
+          if (r >= meta.minRank && r <= meta.maxRank) match = true;
+        }
+        if (match) {
+          if (p.state === 'review') rev++;
+          else if (p.state === 'learning' || p.state === 'relearning') lrn++;
+        }
+      }
+      return { total: meta.count, rev, lrn };
     }
 
     function renderStats() {
       let nC = 0, lC = 0, rC = 0, leechC = 0, sSum = 0, sCnt = 0;
       const today0 = new Date(); today0.setHours(0, 0, 0, 0);
       const buckets = [0, 0, 0, 0, 0, 0, 0];
-      for (const c of state.cards) {
-        const p = getProg(c.id);
+      for (const c of activeCards) {
+        const p = peekProg(c.id);
         if (p.state === 'new') nC++;
         else if (p.state === 'review') rC++;
         else lC++;
@@ -4158,18 +2092,28 @@
           else if (d < 7) buckets[d]++;
         }
       }
-      const tot = Math.max(1, state.cards.length);
+      const tot = Math.max(1, activeCards.length);
       document.getElementById('stat-today').textContent = state.daily.reviews || 0;
       document.getElementById('stat-mastered').textContent = rC;
       document.getElementById('stat-avg-s').textContent = sCnt > 0 ? (sSum / sCnt).toFixed(1) + '日' : '-';
       document.getElementById('stat-leeches').textContent = leechC;
-      document.getElementById('stat-total-cards').textContent = '全' + state.cards.length + '語';
+      document.getElementById('stat-total-cards').textContent = '現在デッキ 全' + activeCards.length + '語';
       document.getElementById('bar-review').style.width = (rC / tot) * 100 + '%';
       document.getElementById('bar-learning').style.width = (lC / tot) * 100 + '%';
       document.getElementById('bar-new').style.width = (nC / tot) * 100 + '%';
       document.getElementById('legend-review').textContent = rC;
       document.getElementById('legend-learning').textContent = lC;
       document.getElementById('legend-new').textContent = nC;
+
+      const lvWrap = document.getElementById('level-progress-list');
+      if (lvWrap) {
+        lvWrap.innerHTML = Object.keys(DECK_PACKS).map((pid) => {
+          const st = countPackStats(pid);
+          const revPct = ((st.rev / Math.max(1, st.total)) * 100).toFixed(1);
+          const lrnPct = ((st.lrn / Math.max(1, st.total)) * 100).toFixed(1);
+          return '<div class="level-row"><div class="level-row-head"><span>' + escapeHtml(DECK_PACKS[pid].label) + '</span><span style="color:var(--text-muted)">定着 ' + st.rev + ' / 学習中 ' + st.lrn + ' / 全' + st.total + '</span></div><div class="level-bar-bg"><div class="seg-rev" style="width:' + revPct + '%"></div><div class="seg-learn" style="width:' + lrnPct + '%"></div></div></div>';
+        }).join('');
+      }
 
       const labels = ['今日', '明日', '2日後', '3日後', '4日後', '5日後', '6日後'];
       const maxVal = Math.max(4, ...buckets);
@@ -4223,10 +2167,15 @@
       try {
         const items = parseImportText(text);
         if (items.length === 0) { showToast('読み込める単語データが見つかりませんでした'); return; }
-        const seen = new Set(state.cards.map((c) => c.word.toLowerCase()));
+        const seen = new Set(activeCards.concat(state.customCards || []).map((c) => c.word.toLowerCase()));
         let added = 0;
         for (const it of items) {
-          if (!seen.has(it.word.toLowerCase())) { state.cards.push(it); seen.add(it.word.toLowerCase()); added++; }
+          if (!seen.has(it.word.toLowerCase())) {
+            state.customCards.push(it);
+            activeCards.push(it);
+            seen.add(it.word.toLowerCase());
+            added++;
+          }
         }
         saveState();
         document.getElementById('import-textarea').value = '';
@@ -4254,9 +2203,22 @@
       document.getElementById('word-hard-sec-value').textContent = state.settings.wordHardSec.toFixed(1) + '秒以上';
       document.getElementById('setting-onehand').checked = Boolean(state.settings.oneHandMode);
       document.getElementById('setting-auto-tts').checked = Boolean(state.settings.autoTts);
+      document.getElementById('setting-random-order').checked = state.settings.cardOrder !== 'freq';
+      document.getElementById('setting-show-front-tag').checked = Boolean(state.settings.showFrontTag);
       document.getElementById('setting-dark-theme').checked = state.settings.theme !== 'light';
+      const deckSel = document.getElementById('study-deck-select');
+      if (deckSel) deckSel.value = state.settings.activeDeck || 'ngsl-1';
+      updateOrderButton();
       applyTheme();
       updateAutoTtsPill();
+    }
+
+    function updateOrderButton() {
+      const btn = document.getElementById('btn-order-toggle');
+      if (!btn) return;
+      const isRand = state.settings.cardOrder !== 'freq';
+      btn.textContent = isRand ? '出題: ランダム' : '出題: 頻度順';
+      btn.classList.toggle('freq', !isRand);
     }
 
     function applyTheme() {
@@ -4293,8 +2255,8 @@
     }
 
     function pickGeminiLiveWords(offset) {
-      const scored = state.cards.map((c, idx) => {
-        const p = getProg(c.id);
+      const scored = activeCards.map((c, idx) => {
+        const p = peekProg(c.id);
         let score = 0;
         if ((p.lapses || 0) > 0) score += 100 + p.lapses * 20;
         if (p.state === 'learning' || p.state === 'relearning') score += 50;
@@ -4334,8 +2296,8 @@
     function buildObsidianMarkdown() {
       const today = getTodayKey();
       let mastered = 0, learning = 0, fresh = 0;
-      state.cards.forEach((c) => {
-        const p = getProg(c.id);
+      activeCards.forEach((c) => {
+        const p = peekProg(c.id);
         if (p.state === 'review') mastered++;
         else if (p.state === 'new') fresh++;
         else learning++;
@@ -4345,21 +2307,21 @@
         'title: TOEIC FSRS-5 単語帳バックアップ',
         'date: ' + today,
         'tags: [TOEIC, FSRS, English, Anki]',
-        'total_cards: ' + state.cards.length,
+        'total_cards: ' + activeCards.length,
         'mastered: ' + mastered,
         'learning: ' + learning,
         '---',
         '',
         '# TOEIC FSRS-5 単語帳（' + today + '）',
         '',
-        '- 総単語数: **' + state.cards.length + '語**（定着済 ' + mastered + ' / 学習中 ' + learning + ' / 未学習 ' + fresh + '）',
+        '- 総単語数: **' + activeCards.length + '語**（定着済 ' + mastered + ' / 学習中 ' + learning + ' / 未学習 ' + fresh + '）',
         '- 今日のレビュー数: **' + (state.daily.reviews || 0) + '回**',
         '',
         '| Word | POS | Meaning | Tag | State | S(days) | Lapses | Confusable Pair |',
         '|---|---|---|---|---|---:|---:|---|'
       ];
-      state.cards.forEach((c) => {
-        const p = getProg(c.id);
+      activeCards.forEach((c) => {
+        const p = peekProg(c.id);
         const pair = (c.confusablePair && c.confusablePair.pairWord) ? (c.confusablePair.pairWord + ' (' + c.confusablePair.pairMeaning + ')') : '-';
         const clean = (s) => String(s || '').replace(/\|/g, '/').replace(/\n/g, ' ');
         out.push('| ' + [clean(c.word), clean(c.pos), clean(c.meaning), clean(c.tag), p.state, p.stability || 0, p.lapses || 0, clean(pair)].join(' | ') + ' |');
@@ -4406,15 +2368,34 @@
     document.getElementById('btn-reveal').addEventListener('click', revealAnswer);
     document.querySelectorAll('.rate-btn').forEach((b) => b.addEventListener('click', () => rateCurrentCard(Number(b.dataset.rating))));
 
+    document.getElementById('study-deck-select').addEventListener('change', async (e) => {
+      state.settings.activeDeck = e.target.value;
+      saveState();
+      resetShuffleWeights();
+      renderStudyCard();
+      await loadDeck(state.settings.activeDeck);
+      renderStudyCard();
+      showToast('デッキを切り替えました');
+    });
+    document.getElementById('btn-order-toggle').addEventListener('click', () => {
+      state.settings.cardOrder = state.settings.cardOrder === 'freq' ? 'random' : 'freq';
+      if (state.settings.cardOrder === 'random') resetShuffleWeights();
+      saveState();
+      syncSettingsUI();
+      renderStudyCard();
+      showToast(state.settings.cardOrder === 'random' ? '出題順：ランダムに切り替えました' : '出題順：頻度順に切り替えました');
+    });
     document.getElementById('btn-tts-front').addEventListener('click', () => {
       if (!currentCard) return;
       const curCtx = getActiveContext(currentCard);
-      speakText(isRevealed || state.settings.studyMode === 'word-speed' ? currentCard.word : curCtx.cloze.replace(/_____/g, currentCard.word));
+      const fillWord = currentCard.actualForm || currentCard.word;
+      speakText(isRevealed || state.settings.studyMode === 'word-speed' ? currentCard.word : curCtx.cloze.replace(/_____/g, fillWord));
     });
     document.getElementById('btn-tts-sentence').addEventListener('click', () => {
       if (!currentCard) return;
       const curCtx = getActiveContext(currentCard);
-      speakText(curCtx.cloze.replace(/_____/g, currentCard.word));
+      const fillWord = currentCard.actualForm || currentCard.word;
+      speakText(curCtx.cloze.replace(/_____/g, fillWord));
     });
     document.getElementById('btn-auto-tts-toggle').addEventListener('click', () => {
       state.settings.autoTts = !state.settings.autoTts;
@@ -4472,7 +2453,9 @@
         else if (isRevealed && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); renderStudyCard(); }
         else if (e.key.toLowerCase() === 'a' && currentCard) {
           e.preventDefault();
-          speakText(isRevealed || state.settings.studyMode === 'word-speed' ? currentCard.word : currentCard.cloze.replace(/_____/g, currentCard.word));
+          const curCtx = getActiveContext(currentCard);
+          const fillWord = currentCard.actualForm || currentCard.word;
+          speakText(isRevealed || state.settings.studyMode === 'word-speed' ? currentCard.word : curCtx.cloze.replace(/_____/g, fillWord));
         }
       } else {
         if (e.code === 'Space') { e.preventDefault(); if (!isRevealed) revealAnswer(); }
@@ -4481,11 +2464,14 @@
       }
     });
 
-    document.getElementById('deck-search').addEventListener('input', renderDeckList);
-    document.getElementById('deck-tag-filter').addEventListener('change', renderDeckList);
+    document.getElementById('deck-search').addEventListener('input', () => { deckDisplayLimit = 60; renderDeckList(); });
+    document.getElementById('deck-level-filter').addEventListener('change', () => { deckDisplayLimit = 60; renderDeckList(); });
+    document.getElementById('deck-tag-filter').addEventListener('change', () => { deckDisplayLimit = 60; renderDeckList(); });
+    document.getElementById('btn-deck-load-more').addEventListener('click', () => { deckDisplayLimit += 60; renderDeckList(); });
     document.querySelectorAll('.state-pill').forEach((pill) => {
       pill.addEventListener('click', () => {
         deckStateFilter = pill.dataset.state;
+        deckDisplayLimit = 60;
         document.querySelectorAll('.state-pill').forEach((p) => p.classList.toggle('active', p.dataset.state === deckStateFilter));
         renderDeckList();
       });
@@ -4495,7 +2481,8 @@
       if (sb) { speakText(sb.dataset.speak); return; }
       const db = e.target.closest('.deck-delete-btn');
       if (db) {
-        state.cards = state.cards.filter((c) => c.id !== db.dataset.deleteId);
+        state.customCards = (state.customCards || []).filter((c) => c.id !== db.dataset.deleteId);
+        activeCards = activeCards.filter((c) => c.id !== db.dataset.deleteId);
         delete state.progress[db.dataset.deleteId];
         saveState(); renderDeckList(); showToast('カスタム単語を削除しました');
       }
@@ -4510,12 +2497,14 @@
       const word = document.getElementById('add-word').value.trim();
       const meaning = document.getElementById('add-meaning').value.trim();
       if (!word || !meaning) return;
-      state.cards.unshift({
+      const newCard = {
         id: 'custom-' + Date.now(), word, pos: document.getElementById('add-pos').value.trim() || '語句', phonetic: '',
         meaning, cloze: document.getElementById('add-cloze').value.trim() || 'Remember the business usage of _____ in context.',
         clozeJa: document.getElementById('add-cloze-ja').value.trim(), tag: document.getElementById('add-tag').value,
         etymology: document.getElementById('add-etymology').value.trim(), confusable: '', custom: true
-      });
+      };
+      state.customCards.unshift(newCard);
+      activeCards.push(newCard);
       saveState(); e.target.reset(); modalAdd.classList.add('hidden'); renderDeckList(); showToast('「' + word + '」を追加しました');
     });
 
@@ -4615,6 +2604,18 @@
       saveState();
       updateAutoTtsPill();
     });
+    document.getElementById('setting-random-order').addEventListener('change', (e) => {
+      state.settings.cardOrder = e.target.checked ? 'random' : 'freq';
+      if (state.settings.cardOrder === 'random') resetShuffleWeights();
+      saveState();
+      updateOrderButton();
+      if (activeTab === 'study') renderStudyCard();
+    });
+    document.getElementById('setting-show-front-tag').addEventListener('change', (e) => {
+      state.settings.showFrontTag = Boolean(e.target.checked);
+      saveState();
+      if (activeTab === 'study' && !isRevealed) renderStudyCard();
+    });
     document.getElementById('setting-dark-theme').addEventListener('change', (e) => {
       state.settings.theme = e.target.checked ? 'dark' : 'light';
       saveState();
@@ -4647,20 +2648,27 @@
       showToast('Gemini Live用プロンプトをコピーしました！');
     });
 
-    idbGet((saved) => {
+    idbGet((saved, isLegacy) => {
       if (saved && saved.updatedAt && saved.updatedAt > (state.updatedAt || 0)) {
-        state = normalizeState(saved, false);
+        state = normalizeState(saved, isLegacy);
         updateModeButtons();
         syncSettingsUI();
-        if (activeTab === 'study') renderStudyCard();
-        else if (activeTab === 'deck') renderDeckList();
-        else if (activeTab === 'stats') renderStats();
+        loadDeck(state.settings.activeDeck).then(() => {
+          if (activeTab === 'study') renderStudyCard();
+          else if (activeTab === 'deck') renderDeckList();
+          else if (activeTab === 'stats') renderStats();
+        });
       }
     });
 
     updateModeButtons();
     syncSettingsUI();
     renderStudyCard();
+    loadDeck(state.settings.activeDeck).then(() => {
+      if (activeTab === 'study') renderStudyCard();
+      else if (activeTab === 'deck') renderDeckList();
+      else if (activeTab === 'stats') renderStats();
+    });
   </script>
 
   <script>
