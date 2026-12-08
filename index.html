@@ -1264,6 +1264,7 @@
 
     function hydrateCard(raw) {
       if (!raw || raw.word) return raw;
+      const cx = Array.isArray(raw.cx) && raw.cx.length > 0 ? raw.cx : null;
       return {
         id: raw.id,
         word: raw.w,
@@ -1272,17 +1273,24 @@
         rank: raw.r || 0,
         level: raw.lv || '',
         tag: raw.t || raw.lv || 'TOEIC',
-        cloze: raw.ex || 'Use _____ in context.',
-        clozeJa: raw.ja || '',
+        cloze: raw.ex || (cx && cx[0].cloze) || 'Use _____ in context.',
+        clozeJa: raw.ja || (cx && cx[0].ja) || '',
         def: raw.def || '',
         phonetic: raw.ph || '',
         etymology: raw.et || '',
         confusable: raw.cf || '',
         confusablePair: raw.cp || null,
-        contexts: raw.cx || null,
+        contexts: cx,
         hintCloze: Boolean(raw.hc),
-        actualForm: raw.af || ''
+        actualForm: raw.af || (cx && cx[0].af) || ''
       };
+    }
+
+    function getFillWord(card, curCtx) {
+      if (!card) return '';
+      if (curCtx && curCtx.af) return curCtx.af;
+      if (activeCtxIndex === 0 && card.actualForm) return card.actualForm;
+      return card.word;
     }
 
     async function fetchPack(packId) {
@@ -1840,7 +1848,7 @@
       document.getElementById('card-tag').classList.remove('hidden');
       const ctxList = getCardContexts(currentCard);
       const curCtx = getActiveContext(currentCard);
-      const fillWord = currentCard.actualForm || currentCard.word;
+      const fillWord = getFillWord(currentCard, curCtx);
       document.getElementById('back-word').textContent = currentCard.word;
       document.getElementById('back-pos').textContent = currentCard.pos || '';
       document.getElementById('back-phonetic').textContent = currentCard.phonetic || '';
@@ -1849,7 +1857,7 @@
       document.getElementById('back-ctx-badge').textContent = '文脈: ' + curCtx.ctx + ' (' + ((activeCtxIndex % ctxList.length) + 1) + '/' + ctxList.length + ')';
       document.getElementById('btn-cycle-context').classList.toggle('hidden', ctxList.length < 2);
       document.getElementById('back-sentence-en').innerHTML = renderClozeHtml(curCtx.cloze, fillWord, true, false);
-      document.getElementById('back-sentence-ja').textContent = curCtx.ja || '';
+      document.getElementById('back-sentence-ja').textContent = curCtx.ja || currentCard.clozeJa || '';
       document.getElementById('back-etymology').textContent = currentCard.etymology || (currentCard.def ? '英語定義: ' + currentCard.def : '文脈とコロケーションで定着させよう。');
       document.getElementById('back-confusable').textContent = currentCard.confusable || 'TOEIC頻出の言い換え表現に注意。';
 
@@ -1926,7 +1934,7 @@
       pendingSnapshot = { cardId: currentCard.id, prevProg, wasNew, rating, elapsedSec, isCorrect, skipped };
 
       const curCtx = getActiveContext(currentCard);
-      const fillWord = currentCard.actualForm || currentCard.word;
+      const fillWord = getFillWord(currentCard, curCtx);
       if (!isWordQuiz) {
         document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, fillWord, true, false);
         if (state.settings.autoTts) speakText(curCtx.cloze.replace(/_____/g, fillWord));
@@ -1952,7 +1960,7 @@
       if (!currentCard || isRevealed) return;
       isRevealed = true;
       const curCtx = getActiveContext(currentCard);
-      const fillWord = currentCard.actualForm || currentCard.word;
+      const fillWord = getFillWord(currentCard, curCtx);
       document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, fillWord, true, false);
       populateBackDetails(false);
       const prog = peekProg(currentCard.id);
@@ -2388,13 +2396,13 @@
     document.getElementById('btn-tts-front').addEventListener('click', () => {
       if (!currentCard) return;
       const curCtx = getActiveContext(currentCard);
-      const fillWord = currentCard.actualForm || currentCard.word;
+      const fillWord = getFillWord(currentCard, curCtx);
       speakText(isRevealed || state.settings.studyMode === 'word-speed' ? currentCard.word : curCtx.cloze.replace(/_____/g, fillWord));
     });
     document.getElementById('btn-tts-sentence').addEventListener('click', () => {
       if (!currentCard) return;
       const curCtx = getActiveContext(currentCard);
-      const fillWord = currentCard.actualForm || currentCard.word;
+      const fillWord = getFillWord(currentCard, curCtx);
       speakText(curCtx.cloze.replace(/_____/g, fillWord));
     });
     document.getElementById('btn-auto-tts-toggle').addEventListener('click', () => {
@@ -2407,8 +2415,9 @@
       if (!currentCard) return;
       activeCtxIndex += 1;
       const curCtx = getActiveContext(currentCard);
+      const fillWord = getFillWord(currentCard, curCtx);
       if (state.settings.studyMode !== 'word-speed') {
-        document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, currentCard.word, true, false);
+        document.getElementById('front-sentence').innerHTML = renderClozeHtml(curCtx.cloze, fillWord, true, false);
         document.getElementById('front-ctx-badge').textContent = '文脈: ' + curCtx.ctx;
       }
       populateBackDetails(Boolean(pendingSnapshot && !pendingSnapshot.isCorrect));
@@ -2454,7 +2463,7 @@
         else if (e.key.toLowerCase() === 'a' && currentCard) {
           e.preventDefault();
           const curCtx = getActiveContext(currentCard);
-          const fillWord = currentCard.actualForm || currentCard.word;
+          const fillWord = getFillWord(currentCard, curCtx);
           speakText(isRevealed || state.settings.studyMode === 'word-speed' ? currentCard.word : curCtx.cloze.replace(/_____/g, fillWord));
         }
       } else {

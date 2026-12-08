@@ -1,4 +1,4 @@
-const CACHE_NAME = 'toeic-fsrs-pwa-v5';
+const CACHE_NAME = 'toeic-fsrs-pwa-v6';
 const ASSETS = [
   './',
   './index.html',
