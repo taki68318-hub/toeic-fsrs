@@ -1550,6 +1550,7 @@
 
     let activeCtxIndex = 0;
     let livePickOffset = 0;
+    const lastCtxByCard = new Map();
     const shuffleWeights = new Map();
     const DEFAULT_PROG = Object.freeze(defaultProgress());
 
@@ -1782,7 +1783,17 @@
       document.getElementById('card-front-word').classList.toggle('hidden', !isWordQuiz);
 
       const ctxList = getCardContexts(currentCard);
-      activeCtxIndex = ((prog.reps || 0) + (prog.lapses || 0)) % ctxList.length;
+      if (ctxList.length <= 1) {
+        activeCtxIndex = 0;
+      } else {
+        const prevIdx = lastCtxByCard.get(currentCard.id);
+        const candidates = [];
+        for (let i = 0; i < ctxList.length; i++) {
+          if (i !== prevIdx) candidates.push(i);
+        }
+        activeCtxIndex = candidates[Math.floor(Math.random() * candidates.length)];
+        lastCtxByCard.set(currentCard.id, activeCtxIndex);
+      }
       const curCtx = getActiveContext(currentCard);
 
       const cueEl = document.getElementById('front-cloze-cue');
